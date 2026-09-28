@@ -1,6 +1,6 @@
 ---
 name: write-pr
-description: 현재 브랜치의 변경 사항으로 초안(draft) 풀 리퀘스트를 만든다. 제목은 브랜치 이름에서 조립하고, 변경 요약·파일별 상세 목록·리뷰 포인트는 실제 diff를 읽어 자동 작성하며, 슬랙 스레드 링크 자리는 빈 칸으로 남겨둔다. 사용자가 PR 생성을 요청하거나 이 스킬을 직접 호출할 때 사용한다.
+description: 현재 브랜치를 생성한 출발 브랜치를 병합 대상으로 삼아 초안(draft) 풀 리퀘스트를 만든다. 제목은 브랜치 이름에서 조립하고, 변경 요약·파일별 상세 목록·리뷰 포인트는 실제 diff를 읽어 자동 작성하며, 슬랙 스레드 링크 자리는 빈 칸으로 남겨둔다. 사용자가 PR 생성을 요청하거나 이 스킬을 직접 호출할 때 사용한다.
 ---
 
 # 초안 PR 생성
@@ -8,21 +8,30 @@ description: 현재 브랜치의 변경 사항으로 초안(draft) 풀 리퀘스
 현재 브랜치의 변경 사항으로 초안(draft) 풀 리퀘스트를 만든다.
 아래 순서를 그대로 따른다. 단계를 건너뛰지 않는다.
 
-## 1. 사전 점검
+## 1. 병합 대상 결정 및 사전 점검
 
-먼저 상태를 확인한다.
+먼저 현재 브랜치와 상태를 확인한다.
 
 ```bash
 git branch --show-current
 git status --porcelain
-git log --oneline main..HEAD
-gh pr view --json url,state,isDraft 2>/dev/null
+gh pr view --json url,state,isDraft,baseRefName 2>/dev/null
 ```
+
+현재 브랜치가 `main`이면 여기서 중단한다.
+
+현재 브랜치를 만든 **출발 브랜치**를 `BASE`로 결정한다. `main`에서 만들었다면 `BASE=main`, `main` 아래 작업 브랜치에서 다시 만들었다면 `BASE=해당 작업 브랜치`다. 브랜치 이름이나 가장 가까운 공통 조상만으로 출발 브랜치를 추측하지 않는다. Git에는 부모 브랜치가 고정 속성으로 저장되지 않으므로 다음 증거를 순서대로 확인한다.
+
+1. `git config --get "branch.<현재 브랜치>.pr-base"`에 출발 브랜치가 명시되어 있으면 그것을 사용한다.
+2. 없으면 현재 브랜치의 **최초 reflog 항목**(`git reflog show --format='%H %gs' "refs/heads/<현재 브랜치>" | tail -1`)에서 `branch: Created from <브랜치>`를 찾는다. `Created from HEAD`라면 생성 시점과 연결되는 HEAD reflog의 `checkout: moving from <출발 브랜치> to <현재 브랜치>`를 확인한다. 단순히 나중에 체크아웃한 기록을 생성 기록으로 오인하지 않는다.
+3. 출발 브랜치를 하나로 확정할 수 없거나 기록이 사라졌다면 PR을 만들지 말고 사용자에게 병합 대상을 묻는다. **조용히 `main`을 기본값으로 쓰지 않는다.** 사용자가 확인해 준 브랜치를 `BASE`로 사용한다.
+
+`BASE`가 현재 브랜치와 다르고 `origin`에 실제로 존재하는지 `git ls-remote --exit-code --heads origin "refs/heads/$BASE"`로 확인한다. 대상 브랜치가 원격에 없다면 PR을 만들지 말고 사용자에게 알린다. 원격 대상 브랜치가 확인되면 `git fetch origin`으로 최신 상태를 가져오고, 이후 비교에는 `origin/$BASE`를 사용한다. 결정한 대상과 그 근거를 사용자에게 알린다.
 
 **중단 조건** — 아래 중 하나라도 해당하면 PR을 만들지 말고 사용자에게 알린 뒤 지시를 기다린다.
 
 - 현재 브랜치가 `main`이다 → 작업 브랜치에서 실행해야 한다
-- `main..HEAD` 커밋이 0개다 → PR로 만들 변경이 없다
+- `origin/$BASE..HEAD` 커밋이 0개다 → PR로 만들 변경이 없다
 - 이 브랜치의 PR이 이미 존재한다 → 기존 PR 주소를 보여주고, 새로 만들지 본문만 갱신할지 묻는다
 
 커밋되지 않은 변경이 남아 있으면 그 목록을 보여주고 이대로 진행할지 묻는다. 커밋되지 않은 변경은 PR에 들어가지 않으므로 사용자가 모르고 지나칠 수 있다.
@@ -40,12 +49,12 @@ git push -u origin "$(git branch --show-current)"
 요약을 추측으로 쓰지 않는다. **반드시 실제 diff를 읽고** 쓴다.
 
 ```bash
-git log --oneline main..HEAD
-git diff main...HEAD --stat
-git diff main...HEAD
+git log --oneline "origin/${BASE}..HEAD"
+git diff "origin/${BASE}...HEAD" --stat
+git diff "origin/${BASE}...HEAD"
 ```
 
-점 세 개(`main...HEAD`)를 쓴다. 분기점 이후 이 브랜치에서 생긴 변경만 잡히므로, `main`이 앞서 나가 있어도 다른 사람 커밋이 섞이지 않는다.
+점 세 개(`origin/${BASE}...HEAD`)를 쓴다. 분기점 이후 이 브랜치에서 생긴 변경만 잡히므로, 대상 브랜치가 앞서 나가 있어도 다른 사람 커밋이 섞이지 않는다. 커밋 목록과 diff 모두 **결정한 대상 브랜치**를 기준으로 읽는다.
 
 diff가 커서 한 번에 읽기 어려우면 `--stat`으로 파일 목록을 먼저 보고, 변경량이 큰 파일부터 개별로 읽는다. 전부 읽지 못했다면 본문에 그 사실을 적는다 — 다 읽은 척하지 않는다.
 
@@ -105,7 +114,7 @@ diff가 커서 한 번에 읽기 어려우면 `--stat`으로 파일 목록을 �
 ## 6. 초안 PR 생성
 
 ```bash
-gh pr create --draft --base main \
+gh pr create --draft --base "$BASE" \
   --title "<4단계에서 만든 제목>" \
   --body-file <5단계에서 저장한 경로>
 ```
@@ -114,7 +123,7 @@ gh pr create --draft --base main \
 
 ## 7. 마무리 보고
 
-생성된 PR 주소를 사용자에게 알리고, **슬랙 스레드 링크를 직접 붙여넣어야 한다는 점**을 함께 안내한다.
+생성된 PR 주소와 병합 대상 브랜치를 사용자에게 알리고, **슬랙 스레드 링크를 직접 붙여넣어야 한다는 점**을 함께 안내한다.
 
 ## 하지 않을 것
 
