@@ -45,3 +45,8 @@ terraform.rc
 
 # OS / editor
 .DS_Store
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
