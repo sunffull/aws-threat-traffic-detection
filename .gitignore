@@ -52,4 +52,3 @@ terraform.rc
 .venv/
 __pycache__/
 *.py[cod]
-terraform/modules/**/build/
