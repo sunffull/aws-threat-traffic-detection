@@ -48,4 +48,4 @@ jobs:
           directory: ./terraform
           framework: terraform
           soft_fail: false
-          quiet: false # main 병합 시 true 수정 필요
+          quiet: false
