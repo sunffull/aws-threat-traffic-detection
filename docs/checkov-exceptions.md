@@ -7,15 +7,11 @@
 
 ## 요약
 
----
-
 1. 걸리면 먼저 코드를 고친다.
 2. 꼭 필요할 때만 리소스 안쪽에 `#checkov:skip=ID: 사유` 주석을 달고, [checkov-skip-list.md](./checkov-skip-list.md)에 기록한다.
 3. Flow Logs, CloudTrail, 암호화 등 규제 직결 항목은 skip을 지양한다. 불가피하면 조항 번호를 병기하고 목록의 `규제 직결` 열을 Y로 적는다. 조항이 불명확하면 `확인 필요`로 적고 PR 설명에서 WBS 5.2 담당자(승민)를 언급한다.
 
 ## 1. 목적
-
----
 
 `terraform/` 디렉터리의 Terraform 코드는 GitHub Actions의 `Terraform CI` workflow에서 Checkov 검사를 받는다.
 workflow는 `soft_fail: false`로 설정되어 있어 Checkov 정책 위반이 발견되면 CI가 실패한다.
@@ -28,8 +24,6 @@ workflow는 `soft_fail: false`로 설정되어 있어 Checkov 정책 위반이 �
 - 예외 사항의 기록 및 추적 방법
 
 ## 2. 기본 원칙
-
----
 
 1. **Checkov 정책 위반이 발생하면 먼저 코드를 수정하여 통과시키는 것을 원칙으로 한다.**
 2. 아키텍처상 반드시 필요한 설정이 일반적인 Checkov 보안 정책과 충돌하는 경우에만 예외 처리를 허용한다.
@@ -45,8 +39,6 @@ workflow는 `soft_fail: false`로 설정되어 있어 Checkov 정책 위반이 �
 7. **모든 예외는** skip 주석을 추가하는 PR에서 [`checkov-skip-list.md`](./checkov-skip-list.md)에 기록한다. WBS 3.1과 5.2가 예외 처리한 항목의 목록과 사유를 요구하기 때문이다. 규제 직결 여부는 목록의 `규제 직결` 열로 구분한다.
 
 ## 3. 예외 주석 작성 형식
-
----
 
 예외 주석은 대상 리소스 블록 내부 상단에 작성한다. `#`과 `checkov:skip` 사이에는 공백을 넣지 않는다. 콜론(`:`) 뒤의 공백은 허용한다.
 
@@ -86,8 +78,6 @@ resource "aws_example" "example" {
 
 ## 4. 규제 직결 항목
 
----
-
 Flow Logs, CloudTrail, 암호화처럼 규제 및 보안 통제와 직접 연결되는 항목은 원칙적으로 예외 처리하지 않는다.
 이러한 설정은 WBS 5.2 규제 매핑의 구현 근거가 될 수 있으므로, 단순히 CI 통과를 위해 skip해서는 안 된다.
 
@@ -110,8 +100,6 @@ Flow Logs, CloudTrail, 암호화처럼 규제 및 보안 통제와 직접 연결
 
 ## 5. 주석 용도 구분
 
----
-
 Terraform 코드에는 Checkov 예외 처리와 규제 근거 기록을 위한 주석이 함께 사용될 수 있으므로 용도를 구분한다.
 
 | 주석                | 용도                                      |
@@ -131,8 +119,6 @@ resource "aws_example" "example" {
 ```
 
 ## 6. Checkov 실패 처리 흐름
-
----
 
 ```text
 GitHub Actions 실패
@@ -179,8 +165,6 @@ Checkov 로그에서 Check ID / Resource / File 확인
 ```
 
 ## 7. 담당 및 문의
-
----
 
 - Checkov 규칙 및 GitHub Actions workflow
   - WBS 2.1 담당자: 세진
