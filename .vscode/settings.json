@@ -1,0 +1,37 @@
+{
+  "editor.formatOnSave": true,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "terraform.validation.enableEnhancedValidation": true,
+  "terraform.codelens.referenceCount": true,
+
+  "[terraform]": {
+    "editor.defaultFormatter": "hashicorp.terraform",
+    "editor.detectIndentation": false
+  },
+  "[terraform-vars]": {
+    "editor.defaultFormatter": "hashicorp.terraform",
+    "editor.detectIndentation": false
+  },
+  "[python]": {
+    "editor.tabSize": 4,
+    "editor.detectIndentation": false
+  },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  },
+
+  "files.associations": {
+    "*.tfvars": "terraform-vars",
+    "*.tf": "terraform"
+  },
+
+  "yaml.schemas": {
+    "https://json.schemastore.org/github-workflow.json": [
+      ".github/workflows/*.yml",
+      ".github/workflows/*.yaml"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "amazonwebservices.aws-toolkit-vscode",
+    "eamodio.gitlens",
+    "hashicorp.terraform",
+    "redhat.vscode-yaml",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.debugpy",
+    "ms-python.vscode-python-envs"
+  ]
+}
