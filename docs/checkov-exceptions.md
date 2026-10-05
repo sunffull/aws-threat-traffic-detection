@@ -70,7 +70,7 @@ resource "aws_example" "example" {
 
 ```hcl
 resource "aws_example" "example" {
-  #checkov:skip=CKV_AWS_YYY: 시연 환경의 제약으로 인한 예외 / 금보원 5.5
+  #checkov:skip=CKV_AWS_YYY: 시연 환경의 제약으로 인한 예외 / 금보원 5.x
 
   ...
 }
