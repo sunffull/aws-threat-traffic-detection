@@ -17,7 +17,7 @@ resource "aws_subnet" "transit" {
 }
 
 resource "aws_subnet" "firewall" {
-  vpc_id            = aws_vpc.firewall.id
+  vpc_id            = aws_vpc.inspection.id
   cidr_block        = "10.2.2.0/28"
   availability_zone = "ap-northeast-2a"
 
