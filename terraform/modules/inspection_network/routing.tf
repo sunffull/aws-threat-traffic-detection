@@ -23,3 +23,9 @@ resource "aws_route_table_association" "firewall" {
   subnet_id      = aws_subnet.firewall.id
   route_table_id = aws_route_table.firewall.id
 }
+
+resource "aws_route" "inspection_to_tgw" {
+  route_table_id         = aws_route_table.firewall.id
+  destination_cidr_block = "0.0.0.0/0"
+  transit_gateway_id     = var.transit_gateway_id
+}

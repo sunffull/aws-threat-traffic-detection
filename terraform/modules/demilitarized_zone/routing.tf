@@ -17,6 +17,12 @@ resource "aws_route" "public" {
   gateway_id             = aws_internet_gateway.dmz.id
 }
 
+resource "aws_route" "public_to_internal" {
+  route_table_id         = aws_route_table.public.id
+  destination_cidr_block = var.internal_vpc_cidr_block
+  transit_gateway_id     = var.transit_gateway_id
+}
+
 resource "aws_route_table" "transit" {
   vpc_id = aws_vpc.dmz.id
 

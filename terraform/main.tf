@@ -1,13 +1,20 @@
 module "demilitarized_zone" {
   source = "./modules/demilitarized_zone"
+
+  transit_gateway_id      = module.transit_gateway.routing_transit_gateway_id
+  internal_vpc_cidr_block = module.internal_network.vpc_cidr_block
 }
 
 module "internal_network" {
   source = "./modules/internal_network"
+
+  transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
 }
 
 module "inspection_network" {
   source = "./modules/inspection_network"
+
+  transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
 }
 
 module "transit_gateway" {
