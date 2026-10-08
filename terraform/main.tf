@@ -26,8 +26,8 @@ module "transit_gateway" {
   dmz_transit_subnet_ids = module.demilitarized_zone.transit_subnet_ids
 
   internal_vpc_id             = module.internal_network.vpc_id
-  internal_transit_subnet_ids = module.internal_network.transit_gateway_subnet_ids
+  internal_transit_subnet_ids = module.internal_network.transit_subnet_ids
 
   inspection_vpc_id             = module.inspection_network.vpc_id
-  inspection_transit_subnet_ids = module.inspection_network.transit_gateway_subnet_ids
+  inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }

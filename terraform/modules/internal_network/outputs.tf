@@ -8,7 +8,7 @@ output "vpc_cidr_block" {
   value       = aws_vpc.internal.cidr_block
 }
 
-output "transit_gateway_subnet_ids" {
+output "transit_subnet_ids" {
   description = "TGW 연동을 위한 내부망 서브넷 ID"
 
   value = [
