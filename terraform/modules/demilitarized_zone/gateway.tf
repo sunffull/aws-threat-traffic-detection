@@ -19,7 +19,7 @@ resource "aws_nat_gateway" "dmz" {
   subnet_id         = aws_subnet.public.id
   connectivity_type = "public"
 
-  depends_on = [ aws_internet_gateway.dmz ]
+  depends_on = [aws_internet_gateway.dmz]
 
   tags = {
     Name = "dmz-nat-gateway"
