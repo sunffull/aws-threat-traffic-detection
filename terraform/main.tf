@@ -9,6 +9,8 @@ module "internal_network" {
   source = "./modules/internal_network"
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
+  install_mode       = var.install_mode
+  scenario7_route    = var.scenario7_route
 }
 
 module "inspection_network" {
