@@ -6,6 +6,18 @@ resource "aws_vpc" "dmz" {
   }
 }
 
+# checkov 대응 - 기본 보안그룹 제거
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.dmz.id
+
+  ingress = []
+  egress  = []
+
+  tags = {
+    Name = "dmz-default-security-group"
+  }
+}
+
 resource "aws_subnet" "public" {
   vpc_id            = aws_vpc.dmz.id
   cidr_block        = "10.0.1.0/24"

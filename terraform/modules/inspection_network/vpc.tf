@@ -6,6 +6,18 @@ resource "aws_vpc" "inspection" {
   }
 }
 
+# checkov 대응 - 기본 보안그룹 제거
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.inspection.id
+
+  ingress = []
+  egress  = []
+
+  tags = {
+    Name = "inspection-default-security-group"
+  }
+}
+
 resource "aws_subnet" "transit" {
   vpc_id            = aws_vpc.inspection.id
   cidr_block        = "10.2.1.0/28"
