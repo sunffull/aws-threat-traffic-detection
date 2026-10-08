@@ -14,10 +14,21 @@ Terraform CI의 Checkov 검사 실패 로그를 읽고, 예외 처리가 필요�
 
 호출 시 함께 전달된 텍스트에서 아래 두 가지를 찾는다.
 
-1. **Checkov 실패 로그** — 각 실패 건마다 아래 세 줄이 모두 있어야 한다.
+1. **Checkov 실패 로그** — 각 실패 건마다 아래 세 가지가 모두 있어야 한다.
+   - **Check ID** — `CKV_AWS_150`, `CKV2_AWS_5`처럼 `CKV`로 시작하는 ID
+   - **`FAILED for resource:` 줄**
+   - **`File:` 줄**
+
+   `Check:` 접두사는 없어도 된다. 아래처럼 Check ID부터 붙여넣어도 같게 처리한다.
 
    ```text
    Check: CKV_AWS_150: "Ensure that Load Balancer has deletion protection enabled"
+           FAILED for resource: aws_lb.main
+           File: /modules/alb/main.tf:10-30
+   ```
+
+   ```text
+   CKV_AWS_150: "Ensure that Load Balancer has deletion protection enabled"
            FAILED for resource: aws_lb.main
            File: /modules/alb/main.tf:10-30
    ```
@@ -32,19 +43,20 @@ Terraform CI의 Checkov 검사 실패 로그를 읽고, 예외 처리가 필요�
 **중단 조건** — 아래 중 하나라도 해당하면 주석을 쓰지 말고 사용자에게 알린 뒤 다시 받는다.
 
 - 로그가 없다 → 사용자가 Check ID만 말했더라도 기억이나 추측으로 쓰지 않는다. Checkov 단계 로그의 해당 블록을 붙여넣어 달라고 요청한다
-- `Check:`, `FAILED for resource:`, `File:` 세 줄 중 하나라도 빠졌다 → **무엇이 빠졌는지** 구체적으로 말하고, 위 형식 예시와 함께 해당 블록 전체를 다시 붙여넣어 달라고 요청한다. 빠진 줄을 추측으로 채우지 않는다
+- **Check ID를 읽을 수 없다** → `KV_AWS_150`처럼 앞의 `CKV`가 잘렸거나, `CKV_AWS_`처럼 번호가 없거나, `CKV_<분류>_<번호>` 또는 `CKV2_<분류>_<번호>` 형태와 맞지 않는 경우다. **어디가 이상한지** 알려주고(예: "ID가 `KV_AWS_150`으로 시작해서 `CKV`가 잘린 것 같아요") 해당 블록 전체를 다시 붙여넣어 달라고 요청한다. 잘린 ID를 짐작해서 고쳐 쓰지 않는다
+- `FAILED for resource:` 또는 `File:` 줄이 빠졌다 → **무엇이 빠졌는지** 구체적으로 말하고, 위 형식 예시와 함께 해당 블록 전체를 다시 붙여넣어 달라고 요청한다. 빠진 줄을 추측으로 채우지 않는다
 
 여러 건이 함께 전달됐다면 **완전한 블록은 먼저 처리하고**, 불완전한 블록만 다시 요청한다.
 
-## 2. 로그 파싱 및 대상 위치 찾기
+## 2. 로그 파싱 및 설명
 
 각 `FAILED` 블록에서 다음을 뽑는다.
 
-- **Check ID** — `Check: ` 뒤의 ID (예: `CKV_AWS_150`)
-- **리소스** — `FAILED for resource:` 뒤의 값. 모듈 안의 리소스는 `module.<이름>.aws_lb.main`처럼 앞에 모듈 경로가 붙으므로, 실제 블록 이름은 마지막 `<type>.<name>`이다
+- **Check ID** — `CKV`로 시작하는 ID (예: `CKV_AWS_150`)
+- **리소스** — `FAILED for resource:` 뒤의 값. 모듈 안의 리소스는 `module.<이름>.aws_lb.main`처럼 앞에 모듈 경로가 붙으므로, 실제 블록 이름은 마지막 `<type>.<n>`이다
 - **파일** — `File:` 뒤의 경로. 스캔 디렉터리(`./terraform`) 기준이므로 실제 저장소 경로는 앞에 `terraform`을 붙인다 (예: `/modules/alb/main.tf` → `terraform/modules/alb/main.tf`)
 
-해당 파일에서 리소스 블록을 찾는다.
+해당 파일에서 리소스 블록을 찾아 내용을 읽는다.
 
 ```bash
 grep -n 'resource "aws_lb" "main"' terraform/modules/alb/main.tf
@@ -52,9 +64,20 @@ grep -n 'resource "aws_lb" "main"' terraform/modules/alb/main.tf
 
 블록을 찾지 못하거나 두 군데 이상 일치하면 추측해서 쓰지 말고 사용자에게 알린다.
 
-**어떤 로그인지 사용자에게 알려준다.** 건마다 Check ID, 리소스, 파일, 그리고 로그에 적힌 검사 설명(`Check:` 줄의 따옴표 안 문구)을 한국어로 한 줄 풀어서 보여준다. 로그에 없는 내용을 덧붙여 설명하지 않는다. 여러 건이면 표로 정리한다.
+**어떤 로그인지 사용자에게 설명한다.** 건마다 아래 세 가지를 알려준다.
 
-> `CKV_AWS_150` — `aws_lb.main` (`terraform/modules/alb/main.tf`): 로드 밸런서에 삭제 보호가 켜져 있는지 확인하는 검사에서 실패했어요.
+- **검사 내용** — 이 Check가 무엇을 확인하는 검사인지. 로그의 검사 설명(Check ID 뒤 따옴표 안 문구)을 한국어로 한 줄 풀어서 쓴다
+- **실패 이유** — 왜 통과하지 못했는지. 방금 읽은 리소스 블록에서 **확인한 사실**만 쓴다 (예: 해당 옵션이 없다, `false`로 되어 있다). 코드만으로 원인을 확인하지 못했다면 확인하지 못했다고 말한다
+- **위치** — 리소스와 파일
+
+로그에 검사 설명 문구가 없으면(Check ID만 붙여넣은 경우) Claude가 아는 범위에서 설명하되, "로그에 설명이 없어 ID를 바탕으로 한 설명이라 정확하지 않을 수 있어요"라고 밝힌다. 그리고 정확한 확인이 필요하면 설명 줄까지 포함해 다시 붙여넣어 달라고 안내한다.
+
+> **`CKV_AWS_150`** — `aws_lb.main` (`terraform/modules/alb/main.tf`)
+>
+> - 검사 내용: 로드 밸런서에 삭제 보호가 켜져 있는지 확인하는 검사예요.
+> - 실패 이유: 이 리소스 블록에 삭제 보호 설정이 없어서 통과하지 못했어요.
+
+여러 건이면 건별로 위 형식을 반복한다. 사유가 함께 전달된 건은 설명을 한 줄로 줄여도 된다.
 
 ## 3. 의도 확인
 
