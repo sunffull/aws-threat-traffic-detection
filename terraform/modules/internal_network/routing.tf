@@ -30,7 +30,7 @@ resource "aws_route" "internal_to_vpn" {
     private_2c = aws_route_table.private_2c.id
   }
 
-  route_table_id         = each.value
+  route_table_id = each.value
   # TODO(3.1): VPN 생성 시 CIDR 출력값을 주입받도록 리팩토링한다.
   destination_cidr_block = "10.8.0.0/16"
   transit_gateway_id     = var.transit_gateway_id
