@@ -51,6 +51,7 @@ resource "aws_ec2_transit_gateway_route_table_propagation" "post_inspection_to_i
 }
 
 resource "aws_ec2_transit_gateway_route" "post_inspection_to_vpn" {
+  # TODO(3.1): VPN 생성 시 CIDR 출력값을 주입받도록 리팩토링한다.
   destination_cidr_block         = "10.8.0.0/16"
   transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.dmz.id
   transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.post_inspection.id
