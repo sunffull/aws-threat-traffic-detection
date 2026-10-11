@@ -1,12 +1,16 @@
 module "demilitarized_zone" {
   source = "./modules/demilitarized_zone"
 
+  aws_region = var.aws_region
+
   transit_gateway_id      = module.transit_gateway.routing_transit_gateway_id
   internal_vpc_cidr_block = module.internal_network.vpc_cidr_block
 }
 
 module "internal_network" {
   source = "./modules/internal_network"
+
+  aws_region = var.aws_region
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
   install_mode       = var.install_mode
@@ -15,6 +19,8 @@ module "internal_network" {
 
 module "inspection_network" {
   source = "./modules/inspection_network"
+
+  aws_region = var.aws_region
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
 }

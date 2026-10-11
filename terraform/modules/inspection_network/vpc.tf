@@ -22,7 +22,7 @@ resource "aws_default_security_group" "default" {
 resource "aws_subnet" "transit" {
   vpc_id            = aws_vpc.inspection.id
   cidr_block        = "10.2.1.0/28"
-  availability_zone = "ap-northeast-2a"
+  availability_zone = "${var.aws_region}a"
 
   tags = {
     Name = "inspection-transit-subnet"
@@ -32,7 +32,7 @@ resource "aws_subnet" "transit" {
 resource "aws_subnet" "firewall" {
   vpc_id            = aws_vpc.inspection.id
   cidr_block        = "10.2.2.0/28"
-  availability_zone = "ap-northeast-2a"
+  availability_zone = "${var.aws_region}a"
 
   tags = {
     Name = "inspection-firewall-subnet"
