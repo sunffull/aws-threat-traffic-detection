@@ -15,3 +15,9 @@ output "log_groups" {
     }
   }
 }
+
+output "vpc_flow_logs_role_arn" {
+  description = "VPC Flow Logs가 CloudWatch Logs에 기록할 때 사용하는 IAM 역할 ARN"
+  value       = aws_iam_role.vpc_flow_logs.arn
+  depends_on  = [aws_iam_role_policy.vpc_flow_logs]
+}
