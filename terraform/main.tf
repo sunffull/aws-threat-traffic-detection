@@ -37,3 +37,10 @@ module "transit_gateway" {
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
+
+module "logging" {
+  source = "./modules/logging"
+
+  project_name = var.project_name
+  aws_region   = var.aws_region
+}
