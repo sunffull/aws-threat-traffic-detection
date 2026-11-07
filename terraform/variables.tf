@@ -21,3 +21,15 @@ variable "scenario7_route" {
   type        = bool
   default     = false
 }
+
+variable "network_firewall" {
+  description = "로그를 연결할 Network Firewall. 미지정 시 연결 생략"
+  type        = object({ arn = string })
+  default     = null
+}
+
+variable "waf_web_acl" {
+  description = "로그를 연결할 동일 계정·리전의 Regional WAF Web ACL. 미지정 시 연결 생략"
+  type        = object({ arn = string })
+  default     = null
+}

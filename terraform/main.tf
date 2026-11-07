@@ -44,6 +44,9 @@ module "logging" {
   project_name = var.project_name
   aws_region   = var.aws_region
 
+  network_firewall = var.network_firewall
+  waf_web_acl      = var.waf_web_acl
+
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id
     internal   = module.internal_network.vpc_id
