@@ -1,8 +1,10 @@
 data "aws_caller_identity" "current" {}
 
 locals {
+  # 계정/리전별 배포 시 버킷 이름 충돌 방지
   bucket_name_prefix = "${var.project_name}-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
 
+  # 액세스 로그 쓰기 요청이 다시 로깅되는 루프를 막기 위해 수신 버킷 분리
   log_bucket_names = {
     cloudtrail    = "${local.bucket_name_prefix}-cloudtrail"
     server_access = "${local.bucket_name_prefix}-s3-access-logs"
@@ -61,5 +63,6 @@ resource "aws_s3_bucket_logging" "cloudtrail" {
   target_bucket = aws_s3_bucket.logs["server_access"].id
   target_prefix = local.server_access_log_prefix
 
+  # 액세스 로깅 활성화 전에 수신 버킷의 로그 전송 권한 필요
   depends_on = [aws_s3_bucket_policy.server_access_logs]
 }
