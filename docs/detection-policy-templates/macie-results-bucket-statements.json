@@ -1,0 +1,45 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "MacieResultsBucketLocation",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "macie.amazonaws.com"
+      },
+      "Action": "s3:GetBucketLocation",
+      "Resource": "arn:aws:s3:::MACIE_RESULTS_BUCKET",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceAccount": "ACCOUNT_ID"
+        },
+        "ArnLike": {
+          "aws:SourceArn": [
+            "arn:aws:macie2:ap-northeast-2:ACCOUNT_ID:export-configuration:*",
+            "arn:aws:macie2:ap-northeast-2:ACCOUNT_ID:classification-job/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "MacieResultsPrefixWrite",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "macie.amazonaws.com"
+      },
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::MACIE_RESULTS_BUCKET/macie-results/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceAccount": "ACCOUNT_ID"
+        },
+        "ArnLike": {
+          "aws:SourceArn": [
+            "arn:aws:macie2:ap-northeast-2:ACCOUNT_ID:export-configuration:*",
+            "arn:aws:macie2:ap-northeast-2:ACCOUNT_ID:classification-job/*"
+          ]
+        }
+      }
+    }
+  ]
+}

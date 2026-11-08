@@ -40,11 +40,19 @@ module "transit_gateway" {
 module "detection" {
   source = "./modules/detection"
 
-  project_name            = var.project_name
-  aws_region              = var.aws_region
-  enable_guardduty        = var.enable_guardduty
-  enable_access_analyzer  = var.enable_access_analyzer
-  enable_securityhub      = var.enable_securityhub
-  notification_lambda_arn = var.notification_lambda_arn
-  enable_macie            = var.enable_macie
+  project_name              = var.project_name
+  aws_region                = var.aws_region
+  enable_guardduty          = var.enable_guardduty
+  enable_access_analyzer    = var.enable_access_analyzer
+  enable_securityhub        = var.enable_securityhub
+  enable_macie              = var.enable_macie
+  notification_lambda_arn   = var.notification_lambda_arn
+  config_log_bucket_name    = var.config_log_bucket_name
+  config_log_prefix         = var.config_log_prefix
+  config_log_kms_key_arn    = var.config_log_kms_key_arn
+  enable_macie_job          = var.enable_macie_job
+  macie_source_bucket_name  = var.macie_source_bucket_name
+  macie_source_prefix       = var.macie_source_prefix
+  macie_results_bucket_name = var.macie_results_bucket_name
+  macie_results_kms_key_arn = var.macie_results_kms_key_arn
 }
