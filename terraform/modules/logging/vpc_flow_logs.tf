@@ -12,5 +12,6 @@ resource "aws_flow_log" "vpc" {
     Name = "${var.project_name}-${each.key}-flow-log"
   }
 
+  # Flow Log 생성 전에 역할의 CloudWatch 쓰기 정책 적용
   depends_on = [aws_iam_role_policy.vpc_flow_logs]
 }

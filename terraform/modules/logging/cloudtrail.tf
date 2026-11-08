@@ -6,7 +6,6 @@ resource "aws_cloudtrail" "audit" {
   include_global_service_events = true
   enable_log_file_validation    = true
 
-  # 보안 그룹 변경과 같은 관리 API의 읽기·쓰기 이벤트를 모두 수집
   event_selector {
     include_management_events = true
     read_write_type           = "All"
