@@ -12,3 +12,9 @@ variable "internal_vpc_cidr_block" {
   description = "DMZ에서 TGW로 전달할 내부망 목적지 CIDR"
   type        = string
 }
+
+variable "vpn_client_cidr_block" {
+  description = "VPN 사용자 대역 CIDR"
+  type        = string
+  default     = "10.8.0.0/16"
+}
