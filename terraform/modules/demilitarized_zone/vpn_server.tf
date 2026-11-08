@@ -74,3 +74,18 @@ resource "aws_vpc_security_group_egress_rule" "vpn_server_sg_egress" {
     Name = "dmz-vpn-server-sg-egress"
   }
 }
+
+resource "aws_eip" "vpn_server_eip" {
+  domain = "vpc"
+
+  tags = {
+    Name = "dmz-vpn-server-eip"
+  }
+}
+
+resource "aws_eip_association" "vpn_server_eip" {
+  allocation_id = aws_eip.vpn_server_eip.id
+  instance_id   = aws_instance.vpn_server.id
+
+  depends_on = [aws_internet_gateway.dmz]
+}
