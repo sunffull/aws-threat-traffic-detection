@@ -47,12 +47,27 @@ module "detection" {
   enable_securityhub        = var.enable_securityhub
   enable_macie              = var.enable_macie
   notification_lambda_arn   = var.notification_lambda_arn
-  config_log_bucket_name    = var.config_log_bucket_name
-  config_log_prefix         = var.config_log_prefix
+  config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
+  config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
   config_log_kms_key_arn    = var.config_log_kms_key_arn
   enable_macie_job          = var.enable_macie_job
   macie_source_bucket_name  = var.macie_source_bucket_name
   macie_source_prefix       = var.macie_source_prefix
   macie_results_bucket_name = var.macie_results_bucket_name
   macie_results_kms_key_arn = var.macie_results_kms_key_arn
+}
+
+module "logging" {
+  source = "./modules/logging"
+
+  project_name = var.project_name
+  aws_region   = var.aws_region
+
+  monitoring = var.logging_monitoring
+
+  vpc_ids = {
+    dmz        = module.demilitarized_zone.vpc_id
+    internal   = module.internal_network.vpc_id
+    inspection = module.inspection_network.vpc_id
+  }
 }
