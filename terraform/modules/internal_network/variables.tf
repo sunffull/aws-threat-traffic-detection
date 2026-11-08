@@ -8,6 +8,11 @@ variable "transit_gateway_id" {
   type        = string
 }
 
+variable "vpn_client_cidr_block" {
+  description = "내부망에서 TGW로 반환할 VPN 사용자 대역 CIDR"
+  type        = string
+}
+
 variable "install_mode" {
   description = "패키지 설치용 내부망 인터넷 경로 활성화 여부"
   type        = bool

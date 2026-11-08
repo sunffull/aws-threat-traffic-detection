@@ -15,6 +15,8 @@ module "internal_network" {
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
   install_mode       = var.install_mode
   scenario7_route    = var.scenario7_route
+
+  vpn_client_cidr_block = module.demilitarized_zone.vpn_client_cidr_block
 }
 
 module "inspection_network" {
@@ -30,6 +32,7 @@ module "transit_gateway" {
 
   dmz_vpc_id             = module.demilitarized_zone.vpc_id
   dmz_transit_subnet_ids = module.demilitarized_zone.transit_subnet_ids
+  vpn_client_cidr_block  = module.demilitarized_zone.vpn_client_cidr_block
 
   internal_vpc_id             = module.internal_network.vpc_id
   internal_transit_subnet_ids = module.internal_network.transit_subnet_ids
