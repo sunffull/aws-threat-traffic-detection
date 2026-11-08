@@ -8,10 +8,12 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-resource "aws_instance" "vpn" {
+resource "aws_instance" "vpn_server" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.micro"
   subnet_id     = aws_subnet.public.id
+
+  vpc_security_group_ids = [aws_security_group.vpn_server_sg.id]
 
   associate_public_ip_address = false
 
@@ -32,11 +34,43 @@ resource "aws_instance" "vpn" {
     volume_type = "gp3"
 
     tags = {
-      Name = "dmz-vpn-root-volume"
+      Name = "dmz-vpn-server-root-volume"
     }
   }
 
   tags = {
     Name = "dmz-vpn-server"
+  }
+}
+
+resource "aws_security_group" "vpn_server_sg" {
+  vpc_id = aws_vpc.dmz.id
+
+  tags = {
+    Name = "dmz-vpn-server-sg"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "vpn_server_sg_ingress" {
+  security_group_id = aws_security_group.vpn_server_sg.id
+
+  cidr_ipv4   = "0.0.0.0/0"
+  ip_protocol = "udp"
+  from_port   = 1194
+  to_port     = 1194
+
+  tags = {
+    Name = "dmz-vpn-server-sg-ingress"
+  }
+}
+
+resource "aws_vpc_security_group_egress_rule" "vpn_server_sg_egress" {
+  security_group_id = aws_security_group.vpn_server_sg.id
+
+  cidr_ipv4   = "0.0.0.0/0"
+  ip_protocol = "-1"
+
+  tags = {
+    Name = "dmz-vpn-server-sg-egress"
   }
 }
