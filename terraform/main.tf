@@ -37,3 +37,14 @@ module "transit_gateway" {
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
+module "detection" {
+  source = "./modules/detection"
+
+  project_name            = var.project_name
+  aws_region              = var.aws_region
+  enable_guardduty        = var.enable_guardduty
+  enable_access_analyzer  = var.enable_access_analyzer
+  enable_securityhub      = var.enable_securityhub
+  notification_lambda_arn = var.notification_lambda_arn
+  enable_macie            = var.enable_macie
+}

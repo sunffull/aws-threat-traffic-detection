@@ -21,3 +21,34 @@ variable "scenario7_route" {
   type        = bool
   default     = false
 }
+
+variable "enable_guardduty" {
+  description = "GuardDuty 활성화 여부"
+  type        = bool
+  default     = false
+}
+
+variable "enable_access_analyzer" {
+  description = "외부 접근 분석기 생성 여부"
+  type        = bool
+  default     = false
+}
+
+variable "enable_securityhub" {
+  description = "Security Hub CSPM 활성화 여부"
+  type        = bool
+  default     = false
+}
+
+variable "notification_lambda_arn" {
+  description = "알림용 Lambda 함수 ARN"
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "enable_macie" {
+  description = "Macie 활성화 여부"
+  type        = bool
+  default     = false
+}
