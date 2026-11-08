@@ -16,6 +16,16 @@ output "log_groups" {
   }
 }
 
+output "config_delivery_destination" {
+  description = "AWS Config 전달 채널에서 사용할 버킷 이름과 객체 키 접두사"
+  value = {
+    s3_bucket_name = aws_s3_bucket.logs["cloudtrail"].id
+    s3_key_prefix  = local.config_key_prefix
+  }
+
+  depends_on = [aws_s3_bucket_policy.cloudtrail]
+}
+
 output "security_alarm_topic_arn" {
   description = "누적 차단 알람을 전달하는 SNS 토픽 ARN"
   value       = aws_sns_topic.security_alarms.arn

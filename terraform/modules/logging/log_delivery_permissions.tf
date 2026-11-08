@@ -1,9 +1,10 @@
 data "aws_partition" "current" {}
 
 locals {
-  account_id      = data.aws_caller_identity.current.account_id
-  partition       = data.aws_partition.current.partition
-  cloudtrail_name = "${var.project_name}-cloudtrail"
+  account_id        = data.aws_caller_identity.current.account_id
+  partition         = data.aws_partition.current.partition
+  cloudtrail_name   = "${var.project_name}-cloudtrail"
+  config_key_prefix = "config"
 
   # Trail 생성 전에 버킷 정책을 적용할 수 있도록 이름으로 ARN 구성
   cloudtrail_arn = "arn:${local.partition}:cloudtrail:${var.aws_region}:${local.account_id}:trail/${local.cloudtrail_name}"
@@ -79,6 +80,29 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
           StringEquals = {
             "aws:SourceArn" = local.cloudtrail_arn
             "s3:x-amz-acl"  = "bucket-owner-full-control"
+          }
+        }
+      },
+      {
+        Sid       = "AllowConfigBucketChecks"
+        Effect    = "Allow"
+        Principal = { Service = "config.amazonaws.com" }
+        Action    = ["s3:GetBucketAcl", "s3:ListBucket"]
+        Resource  = aws_s3_bucket.logs["cloudtrail"].arn
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.account_id }
+        }
+      },
+      {
+        Sid       = "AllowConfigLogDelivery"
+        Effect    = "Allow"
+        Principal = { Service = "config.amazonaws.com" }
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.logs["cloudtrail"].arn}/${local.config_key_prefix}/AWSLogs/${local.account_id}/Config/*"
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = local.account_id
+            "s3:x-amz-acl"      = "bucket-owner-full-control"
           }
         }
       }
