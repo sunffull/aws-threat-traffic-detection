@@ -10,7 +10,7 @@ locals {
 }
 
 resource "aws_cloudwatch_log_group" "logs" {
-  #checkov:skip=CKV_AWS_158: WBS 3.3의 고객 관리형 KMS 키와 정책 준비 후 로그 그룹에 연결 예정
+  #checkov:skip=CKV_AWS_158: TODO - WBS 3.3 고객 관리형 KMS 키와 정책 준비 후 로그 그룹의 kms_key_id에 연결
   #checkov:skip=CKV_AWS_338: 시연 전용 환경으로, 시연 로그를 최종 보고서 작성 기간까지 조회할 수 있도록 30일 보존
 
   for_each = local.log_group_names
