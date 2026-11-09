@@ -9,56 +9,46 @@ locals {
   # Trail 생성 전에 키 정책을 적용해야 하므로 이름으로 ARN 구성
   cloudtrail_arn = "arn:${local.partition}:cloudtrail:${var.aws_region}:${local.account_id}:trail/${var.cloudtrail_name}"
 
-  # 금융보안원 안내서 4.3·4.4: 키별 관리자·사용자를 따로 지정하고 역할에 필요한 동작만 허용(AWS 콘솔 기본 키 정책과 같은 구성)
-  key_principal_statements = concat(
-    [for statement in [{
-      Sid       = "AllowKeyAdministrators"
-      Effect    = "Allow"
-      Principal = { AWS = var.key_administrator_arns }
-      Action = [
-        "kms:Create*",
-        "kms:Describe*",
-        "kms:Enable*",
-        "kms:List*",
-        "kms:Put*",
-        "kms:Update*",
-        "kms:Revoke*",
-        "kms:Disable*",
-        "kms:Get*",
-        "kms:Delete*",
-        "kms:TagResource",
-        "kms:UntagResource",
-        "kms:ScheduleKeyDeletion",
-        "kms:CancelKeyDeletion",
-        "kms:RotateKeyOnDemand"
-      ]
-      Resource = "*"
-    }] : statement if length(var.key_administrator_arns) > 0],
-    [for statement in [
-      {
-        Sid       = "AllowKeyUsers"
-        Effect    = "Allow"
-        Principal = { AWS = var.key_user_arns }
-        Action = [
-          "kms:Encrypt",
-          "kms:Decrypt",
-          "kms:ReEncrypt*",
-          "kms:GenerateDataKey*",
-          "kms:DescribeKey"
-        ]
-        Resource = "*"
-      },
-      {
-        # EBS 볼륨 연결처럼 AWS 서비스가 사용자 대신 키를 쓰는 grant만 허용
-        Sid       = "AllowKeyUsersAttachPersistentResources"
-        Effect    = "Allow"
-        Principal = { AWS = var.key_user_arns }
-        Action    = ["kms:CreateGrant", "kms:ListGrants", "kms:RevokeGrant"]
-        Resource  = "*"
-        Condition = { Bool = { "kms:GrantIsForAWSResource" = true } }
-      }
-    ] : statement if length(var.key_user_arns) > 0]
-  )
+  # IAM 그룹은 키 정책 주체가 될 수 없어 사용자 ARN으로 지정. 사용자 이름만 코드에 두고 계정 ID는 조회값 사용
+  key_administrator_arns = [for name in var.key_administrator_iam_user_names : "arn:${local.partition}:iam::${local.account_id}:user/${name}"]
+  key_user_arns          = [for name in var.key_user_iam_user_names : "arn:${local.partition}:iam::${local.account_id}:user/${name}"]
+
+  # 금융보안원 안내서 4.3: 키 관리 동작. AWS 콘솔 기본 키 정책의 관리자 동작과 같음
+  key_administration_actions = [
+    "kms:Create*",
+    "kms:Describe*",
+    "kms:Enable*",
+    "kms:List*",
+    "kms:Put*",
+    "kms:Update*",
+    "kms:Revoke*",
+    "kms:Disable*",
+    "kms:Get*",
+    "kms:Delete*",
+    "kms:TagResource",
+    "kms:UntagResource",
+    "kms:ScheduleKeyDeletion",
+    "kms:CancelKeyDeletion",
+    "kms:RotateKeyOnDemand"
+  ]
+
+  # 조회(Describe·Get·List)는 plan에 필요하므로 막지 않고, 키 상태·정책을 바꾸는 동작만 관리자 외 차단
+  key_modification_actions = [
+    "kms:PutKeyPolicy",
+    "kms:ScheduleKeyDeletion",
+    "kms:CancelKeyDeletion",
+    "kms:DisableKey",
+    "kms:EnableKey",
+    "kms:DisableKeyRotation",
+    "kms:EnableKeyRotation",
+    "kms:RotateKeyOnDemand",
+    "kms:UpdateKeyDescription",
+    "kms:CreateAlias",
+    "kms:UpdateAlias",
+    "kms:DeleteAlias",
+    "kms:TagResource",
+    "kms:UntagResource"
+  ]
 }
 
 # 제19조②: AWS 관리형 키는 정책 변경·수동 교체·삭제 예약이 불가해 고객 관리형 키 1개로 주입·운용·갱신·폐기 절차를 구현
@@ -70,7 +60,7 @@ resource "aws_kms_key" "customer_managed" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = concat([
+    Statement = [
       {
         # 계정 IAM 정책으로 사람(1.0 인프라 관리 그룹)과 실행 역할(4.3 Lambda)에 키 사용 권한 위임
         Sid       = "AllowAccountIamPolicies"
@@ -144,8 +134,51 @@ resource "aws_kms_key" "customer_managed" {
           StringEquals = { "aws:SourceAccount" = local.account_id }
           ArnLike      = { "aws:SourceArn" = "arn:${local.partition}:cloudwatch:${var.aws_region}:${local.account_id}:alarm:*" }
         }
+      },
+      {
+        # 안내서 4.3 최소인원: 계정 위임(kms:*) 때문에 PowerUserAccess를 가진 다른 그룹도 키를 바꿀 수 있어 명시적으로 거부
+        Sid       = "DenyKeyModificationExceptAdministrators"
+        Effect    = "Deny"
+        Principal = { AWS = "*" }
+        Action    = local.key_modification_actions
+        Resource  = "*"
+        Condition = {
+          ArnNotEquals = {
+            "aws:PrincipalArn" = concat(local.key_administrator_arns, ["arn:${local.partition}:iam::${local.account_id}:root"])
+          }
+        }
+      },
+      {
+        Sid       = "AllowKeyAdministrators"
+        Effect    = "Allow"
+        Principal = { AWS = local.key_administrator_arns }
+        Action    = local.key_administration_actions
+        Resource  = "*"
+      },
+      {
+        # 안내서 4.4: 목적에 맞는 암호화·복호화 동작만 허용
+        Sid       = "AllowKeyUsers"
+        Effect    = "Allow"
+        Principal = { AWS = local.key_user_arns }
+        Action = [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:DescribeKey"
+        ]
+        Resource = "*"
+      },
+      {
+        # EBS 볼륨 연결처럼 AWS 서비스가 사용자 대신 키를 쓰는 grant만 허용
+        Sid       = "AllowKeyUsersAttachPersistentResources"
+        Effect    = "Allow"
+        Principal = { AWS = local.key_user_arns }
+        Action    = ["kms:CreateGrant", "kms:ListGrants", "kms:RevokeGrant"]
+        Resource  = "*"
+        Condition = { Bool = { "kms:GrantIsForAWSResource" = true } }
       }
-    ], local.key_principal_statements)
+    ]
   })
 }
 

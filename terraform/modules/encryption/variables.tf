@@ -13,28 +13,19 @@ variable "cloudtrail_name" {
   type        = string
 }
 
-variable "key_administrator_arns" {
-  description = "키를 관리(정책 변경·교체·삭제 예약)할 IAM 사용자·역할 ARN. 키를 암호화에 쓰는 권한은 없음"
+variable "key_administrator_iam_user_names" {
+  description = "키를 관리(정책 변경·교체·삭제 예약)할 IAM 사용자 이름. 이 목록 밖의 사용자는 키 변경이 거부됨"
   type        = list(string)
-  default     = []
-  nullable    = false
 
   validation {
-    condition     = alltrue([for arn in var.key_administrator_arns : startswith(arn, "arn:")])
-    error_message = "키 관리자는 IAM 사용자·역할 ARN으로 지정해야 합니다."
+    condition     = length(var.key_administrator_iam_user_names) > 0
+    error_message = "키 관리자를 1명 이상 지정해야 합니다. 비우면 루트 사용자 외에는 키를 관리할 수 없습니다."
   }
 }
 
-variable "key_user_arns" {
-  description = "키로 암호화·복호화할 IAM 사용자·역할 ARN. 키 정책 변경·삭제 권한은 없음"
+variable "key_user_iam_user_names" {
+  description = "키로 암호화·복호화할 IAM 사용자 이름"
   type        = list(string)
-  default     = []
-  nullable    = false
-
-  validation {
-    condition     = alltrue([for arn in var.key_user_arns : startswith(arn, "arn:")])
-    error_message = "키 사용자는 IAM 사용자·역할 ARN으로 지정해야 합니다."
-  }
 }
 
 variable "key_rotation_period_in_days" {
