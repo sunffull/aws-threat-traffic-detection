@@ -112,7 +112,7 @@ resource "aws_network_acl" "public" {
   vpc_id = aws_vpc.dmz.id
 
   tags = {
-    Name = "nacl-dmz-public"
+    Name = "dmz-public-nacl"
   }
 }
 
@@ -155,7 +155,7 @@ resource "aws_network_acl" "transit" {
   vpc_id = aws_vpc.dmz.id
 
   tags = {
-    Name = "nacl-dmz-tgw"
+    Name = "dmz-transit-nacl"
   }
 }
 
