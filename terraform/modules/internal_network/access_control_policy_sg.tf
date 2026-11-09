@@ -25,6 +25,8 @@ resource "aws_security_group" "web_server" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
+  #checkov:skip=CKV_AWS_260: HTTP 인바운드는 ALB 보안 그룹으로 제한되어 있으나 Checkov에서 referenced_security_group_id를 인식하지 못해 오탐 발생.
+
   security_group_id = aws_security_group.web_server.id
   description       = "HTTP from ALB"
 
