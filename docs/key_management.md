@@ -24,18 +24,16 @@ AWS 관리형 키(`aws/s3`, `aws/ebs` 등)는 키 정책 변경, 수동 교체, 
 | Sid | 주체 | 허용 동작 | 이유 |
 |---|---|---|---|
 | `AllowAccountIamPolicies` | 계정 주체(`:root`) | `kms:*` | IAM 정책으로 권한을 위임하고 키가 관리 불가 상태가 되는 것을 막음(AWS 기본 키 정책) |
-| `AllowKeyAdministrators` | `kms_key_administrator_arns` | 관리 동작(정책 변경·교체·삭제 예약) | 금융보안원 안내서 4.3 키별 관리자 지정. 암호화·복호화 권한은 없음 |
-| `AllowKeyUsers`, `AllowKeyUsersAttachPersistentResources` | `kms_key_user_arns` | 암호화·복호화, AWS 서비스용 grant | 안내서 4.4 목적별 사용 권한 |
+| `DenyKeyModificationExceptAdministrators` | 키 관리자·루트 외 전원 | 정책 변경·삭제 예약·비활성화·별칭·태그 변경 **거부** | 안내서 4.3 최소인원. `Infra-readonly`에도 PowerUserAccess가 있어, 거부하지 않으면 계정 위임 문장을 통해 키를 바꿀 수 있음 |
+| `AllowKeyAdministrators` | Infra-admin(hckim, smdo) | 관리 동작(정책 변경·교체·삭제 예약) | 안내서 4.3 키별 관리자 지정 |
+| `AllowKeyUsers`, `AllowKeyUsersAttachPersistentResources` | Infra-admin(hckim, smdo) | 암호화·복호화, AWS 서비스용 grant | 안내서 4.4 목적별 사용 권한 |
 | `AllowCloudWatchLogsEncryption` | `logs.ap-northeast-2.amazonaws.com` | Encrypt·Decrypt·GenerateDataKey 등 | 로그 그룹 암호화. 이 계정·리전 로그 그룹으로 한정 |
 | `AllowCloudTrailEncryption`·`Decrypt`·`DescribeKey` | `cloudtrail.amazonaws.com` | GenerateDataKey, Decrypt, DescribeKey | Trail `cnb-cloudtrail` 하나로 한정(`aws:SourceArn`) |
 | `AllowCloudWatchAlarmsPublishToEncryptedTopic` | `cloudwatch.amazonaws.com` | GenerateDataKey, Decrypt | 3.2 차단 알람이 암호화된 SNS 토픽에 게시 |
 
-관리자·사용자 ARN은 계정 ID가 들어가므로 `terraform/terraform.tfvars`(커밋 제외)에 적는다. 비워 두면 해당 문장은 만들지 않는다.
+키 정책 주체로 IAM 그룹을 쓸 수 없어서, 루트 `main.tf`에 IAM 사용자 이름을 적고 계정 ID는 실행 시 조회해 ARN을 만든다. Infra-admin 그룹 구성이 바뀌면 `key_administrator_iam_user_names`·`key_user_iam_user_names`도 PR로 함께 바꾼다. 이 PR 이력이 관리자 부여 현황 기록이 된다.
 
-```hcl
-kms_key_administrator_arns = ["arn:aws:iam::<계정 ID>:user/<키 관리자>"]
-kms_key_user_arns          = ["arn:aws:iam::<계정 ID>:user/<인프라 담당자>"]
-```
+조회 동작(Describe·Get·List)은 거부하지 않는다. Infra-readonly 그룹도 `terraform plan`에서 키 정책을 읽어야 하고, 암호화된 로그 그룹을 조회할 때 키 사용 권한이 필요하기 때문이다.
 
 Lambda 환경 변수 암호화(4.3)는 서비스 주체가 아니라 함수를 만드는 사람과 실행 역할의 권한으로 동작한다. 4.3 담당자를 키 사용자로 넣거나 실행 역할에 `kms:Decrypt`를 준다.
 
@@ -103,6 +101,8 @@ CloudTrail은 버킷 기본 암호화에만 맡기지 말고 Trail에 `kms_key_i
 ### 4.3 Terraform state 버킷 암호화
 
 state 버킷(`cnb-terraform-state-e84fa8`)은 Terraform 밖에서 만든 백엔드라 CLI로 기본 암호화를 바꾼다. apply로 키가 생긴 뒤 1회 실행한다.
+
+현재(2026-11-09) state 버킷은 SSE-S3(AES256)이다. 1.0의 `cnb-guardrails` 정책이 이 버킷의 `s3:PutEncryptionConfiguration`을 두 그룹 모두에게 거부하므로, 아래 명령은 지금 그대로는 실패한다. 실행하려면 가드레일에서 이 동작을 잠시 빼고 실행 후 되돌려야 한다. 이 절차를 쓸지는 1.0 담당자(승민)가 정한다.
 
 ```bash
 aws s3api put-bucket-encryption --bucket cnb-terraform-state-e84fa8 --server-side-encryption-configuration "{\"Rules\":[{\"ApplyServerSideEncryptionByDefault\":{\"SSEAlgorithm\":\"aws:kms\",\"KMSMasterKeyID\":\"alias/cnb-customer-managed\"},\"BucketKeyEnabled\":true}]}"
