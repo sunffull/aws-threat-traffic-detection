@@ -13,6 +13,17 @@ variable "internal_vpc_cidr_block" {
   type        = string
 }
 
+variable "web_server_subnet_cidr_block" {
+  description = "DMZ NACL에서 SSH 전달과 설치용 NAT 왕복 통신을 허용할 웹서버 서브넷 CIDR"
+  type        = string
+}
+
+variable "install_mode" {
+  description = "패키지 설치용 DMZ Public NACL 예외 활성화 여부"
+  type        = bool
+  default     = false
+}
+
 variable "vpn_client_cidr_block" {
   description = "VPN 사용자 대역 CIDR"
   type        = string
