@@ -12,6 +12,7 @@ resource "aws_instance" "web_server" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.medium"
   subnet_id     = aws_subnet.private_2a.id
+  ebs_optimized = true
 
   vpc_security_group_ids = [aws_security_group.web_server.id]
 
