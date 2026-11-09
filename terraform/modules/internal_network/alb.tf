@@ -1,4 +1,6 @@
 resource "aws_lb" "web_server_alb" {
+  #checkov:skip=CKV2_AWS_20: WBS A7의 HTTP 시연 방침에 따라 HTTPS 리디렉션 미사용
+
   name               = "web-server-alb"
   internal           = true
   load_balancer_type = "application"
@@ -18,6 +20,8 @@ resource "aws_lb" "web_server_alb" {
 }
 
 resource "aws_lb_target_group" "web_server_alb" {
+  #checkov:skip=CKV_AWS_378: WBS 설계에 따라 ALB에서 웹서버로 HTTP 80 통신 유지
+
   name        = "web-server-alb-target-group"
   vpc_id      = aws_vpc.internal.id
   target_type = "instance"
@@ -44,6 +48,9 @@ resource "aws_lb_target_group_attachment" "web_server_alb" {
 }
 
 resource "aws_lb_listener" "web_server_alb_http_listener" {
+  #checkov:skip=CKV_AWS_2: WBS A7의 HTTP 시연 방침에 따라 HTTP 리스너 유지
+  #checkov:skip=CKV_AWS_103: WBS A7에서 TLS를 시연 범위에서 제외하여 TLS 정책 미설정
+
   load_balancer_arn = aws_lb.web_server_alb.arn
   protocol          = "HTTP"
   port              = 80
