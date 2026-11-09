@@ -1,8 +1,8 @@
 output "cloudtrail_bucket" {
   description = "CloudTrail 로그 저장 버킷의 ID와 ARN"
   value = {
-    id  = aws_s3_bucket.logs["cloudtrail"].id
-    arn = aws_s3_bucket.logs["cloudtrail"].arn
+    id  = aws_s3_bucket.cloudtrail.id
+    arn = aws_s3_bucket.cloudtrail.arn
   }
 }
 
@@ -19,7 +19,7 @@ output "log_groups" {
 output "config_delivery_destination" {
   description = "AWS Config 전달 채널에서 사용할 버킷 이름과 객체 키 접두사"
   value = {
-    s3_bucket_name = aws_s3_bucket.logs["cloudtrail"].id
+    s3_bucket_name = aws_s3_bucket.cloudtrail.id
     s3_key_prefix  = local.config_key_prefix
   }
 
