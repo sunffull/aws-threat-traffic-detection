@@ -9,3 +9,15 @@ variable "aws_region" {
   type        = string
   default     = "ap-northeast-2"
 }
+
+variable "kms_key_administrator_arns" {
+  description = "고객 관리형 키의 관리자 IAM ARN 목록. 계정 ID가 들어가므로 terraform.tfvars(커밋 제외)로 지정"
+  type        = list(string)
+  default     = []
+}
+
+variable "kms_key_user_arns" {
+  description = "고객 관리형 키의 사용자 IAM ARN 목록. 계정 ID가 들어가므로 terraform.tfvars(커밋 제외)로 지정"
+  type        = list(string)
+  default     = []
+}
