@@ -10,6 +10,7 @@ resource "aws_lb" "web_server_alb" {
   ]
 
   drop_invalid_header_fields = true
+  enable_deletion_protection = true
 
   tags = {
     Name = "internal-web-server-alb"
