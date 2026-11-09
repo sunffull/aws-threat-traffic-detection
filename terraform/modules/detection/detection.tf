@@ -5,6 +5,7 @@ data "aws_caller_identity" "detection_account" {
 }
 
 resource "aws_guardduty_detector" "threat_detection" {
+  #checkov:skip=CKV2_AWS_3:WBS 4.6 시연 당일에만 GuardDuty 탐지기를 생성하며 생성 시 활성화합니다.
   count  = var.enable_guardduty ? 1 : 0
   enable = true
   tags   = { Name = "${var.project_name}-guardduty" }
