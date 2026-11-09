@@ -49,7 +49,7 @@ module "detection" {
   notification_lambda_arn   = var.notification_lambda_arn
   config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
   config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
-  config_log_kms_key_arn    = var.config_log_kms_key_arn
+  config_log_kms_key_arn    = module.encryption.customer_managed_key.arn
   enable_macie_job          = var.enable_macie_job
   macie_source_bucket_name  = var.macie_source_bucket_name
   macie_source_prefix       = var.macie_source_prefix
@@ -62,12 +62,22 @@ module "logging" {
 
   project_name = var.project_name
   aws_region   = var.aws_region
-
-  monitoring = var.logging_monitoring
+  monitoring   = var.logging_monitoring
 
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id
     internal   = module.internal_network.vpc_id
     inspection = module.inspection_network.vpc_id
   }
+}
+
+module "encryption" {
+  source = "./modules/encryption"
+
+  project_name    = var.project_name
+  aws_region      = var.aws_region
+  cloudtrail_name = "${var.project_name}-cloudtrail"
+
+  key_administrator_iam_user_names = ["hckim", "smdo"]
+  key_user_iam_user_names          = ["hckim", "smdo"]
 }
