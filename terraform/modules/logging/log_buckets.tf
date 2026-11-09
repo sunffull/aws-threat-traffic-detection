@@ -1,9 +1,6 @@
-data "aws_caller_identity" "current" {}
-data "aws_partition" "current" {}
-
 locals {
   # 계정·리전별 배포 시 S3 버킷 이름 충돌 가능성 감소
-  bucket_name_prefix = "${var.project_name}-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
+  bucket_name_prefix = "${var.project_name}-${local.account_id}-${var.aws_region}"
 
   # 액세스 로그 저장 요청이 다시 기록되는 루프를 피하기 위해 수신 버킷 분리
   log_bucket_names = {
@@ -12,11 +9,7 @@ locals {
   }
 
   server_access_log_prefix = "cloudtrail-bucket/"
-}
 
-locals {
-  account_id        = data.aws_caller_identity.current.account_id
-  partition         = data.aws_partition.current.partition
   cloudtrail_name   = "${var.project_name}-cloudtrail"
   config_key_prefix = "config"
 
@@ -65,7 +58,7 @@ resource "aws_s3_bucket_policy" "server_access_logs" {
       Resource  = "${aws_s3_bucket.logs["server_access"].arn}/${local.server_access_log_prefix}*"
       Condition = {
         ArnLike      = { "aws:SourceArn" = aws_s3_bucket.logs["cloudtrail"].arn }
-        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        StringEquals = { "aws:SourceAccount" = local.account_id }
       }
     }]
   })
