@@ -8,6 +8,11 @@ output "vpc_cidr_block" {
   value       = aws_vpc.internal.cidr_block
 }
 
+output "web_server_subnet_cidr_block" {
+  description = "웹서버가 배치된 내부망 2a 서브넷 CIDR"
+  value       = aws_subnet.private_2a.cidr_block
+}
+
 output "transit_subnet_ids" {
   description = "TGW 연동을 위한 내부망 서브넷 ID"
 

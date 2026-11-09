@@ -3,8 +3,10 @@ module "demilitarized_zone" {
 
   aws_region = var.aws_region
 
-  transit_gateway_id      = module.transit_gateway.routing_transit_gateway_id
-  internal_vpc_cidr_block = module.internal_network.vpc_cidr_block
+  transit_gateway_id           = module.transit_gateway.routing_transit_gateway_id
+  internal_vpc_cidr_block      = module.internal_network.vpc_cidr_block
+  web_server_subnet_cidr_block = module.internal_network.web_server_subnet_cidr_block
+  install_mode                 = var.install_mode
 }
 
 module "internal_network" {
