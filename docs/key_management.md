@@ -41,7 +41,7 @@ Lambda 환경 변수 암호화(4.3)는 서비스 주체가 아니라 함수를 �
 
 | 등급 | 대상 | 암호화 | 적용 위치 |
 |---|---|---|---|
-| S | Terraform state | 이 키(SSE-KMS, 버킷 키 활성) | 버킷 기본 암호화(아래 4.3) |
+| S | Terraform state | **예외: SSE-S3** | 2.3 결정(아래 4.3). 버전 관리·TLS 강제·퍼블릭 차단·가드레일로 보완 |
 | S | CloudTrail·로그 버킷 | 이 키(SSE-KMS, 버킷 키 활성) | 3.2 logging 모듈 |
 | S | CloudWatch 로그 그룹 | 이 키 | 3.2 logging 모듈 `kms_key_id` |
 | S | 웹서버·DB 루트 EBS | 이 키 | 계정 기본값 + 3.1 `root_block_device` |
@@ -98,17 +98,15 @@ kms_key_id = var.kms_key_arn
 
 CloudTrail은 버킷 기본 암호화에만 맡기지 말고 Trail에 `kms_key_id`를 지정한다. 키 정책이 CloudTrail 암호화 컨텍스트와 Trail ARN을 조건으로 허용하기 때문이다.
 
-### 4.3 Terraform state 버킷 암호화
+### 4.3 Terraform state 버킷: SSE-S3 예외
 
-state 버킷(`cnb-terraform-state-e84fa8`)은 Terraform 밖에서 만든 백엔드라 CLI로 기본 암호화를 바꾼다. apply로 키가 생긴 뒤 1회 실행한다.
+state 버킷(`cnb-terraform-state-e84fa8`)은 S등급이지만 고객 관리형 키가 아니라 SSE-S3로 둔다. 2.3 백엔드 구성(PR #2)에서 정한 예외다.
 
-현재(2026-11-09) state 버킷은 SSE-S3(AES256)이다. 1.0의 `cnb-guardrails` 정책이 이 버킷의 `s3:PutEncryptionConfiguration`을 두 그룹 모두에게 거부하므로, 아래 명령은 지금 그대로는 실패한다. 실행하려면 가드레일에서 이 동작을 잠시 빼고 실행 후 되돌려야 한다. 이 절차를 쓸지는 1.0 담당자(승민)가 정한다.
+- **순환:** 이 키는 Terraform이 만들고, 그 state가 이 버킷에 저장된다. 이 키로 state 버킷을 암호화하면 키가 자기를 관리하는 state를 잠그는 구조가 된다.
+- **폐기 시 state 손실:** 정리(5.3) 때 키가 삭제 대기 상태가 되면, 그 뒤에는 state를 읽거나 쓸 수 없다.
+- **보완 통제:** 퍼블릭 액세스 차단, 버전 관리, TLS가 아닌 요청 거부, 서버 액세스 로깅, 1.0 `cnb-guardrails`의 삭제·설정 변경 거부(`ProtectManuallyCreatedStateBuckets`).
 
-```bash
-aws s3api put-bucket-encryption --bucket cnb-terraform-state-e84fa8 --server-side-encryption-configuration "{\"Rules\":[{\"ApplyServerSideEncryptionByDefault\":{\"SSEAlgorithm\":\"aws:kms\",\"KMSMasterKeyID\":\"alias/cnb-customer-managed\"},\"BucketKeyEnabled\":true}]}"
-```
-
-기존 state 객체는 다음 apply에서 다시 쓰일 때 이 키로 암호화된다.
+이 예외와 이유는 5.2에 적는다.
 
 ### 4.4 갱신(교체)
 
@@ -159,17 +157,9 @@ aws kms describe-key --key-id alias/cnb-customer-managed --query "KeyMetadata.En
 
 ### 4.7 폐기(삭제 예약) — 5.3 정리 시
 
-이 키로 암호화된 state를 같은 state가 관리한다. destroy 중에 키가 삭제 대기 상태로 바뀌면 이후 state 쓰기가 `KMSInvalidStateException`으로 실패하므로 아래 순서를 지킨다.
-
 1. 보고서에 쓸 로그를 먼저 내려받는다. 키가 삭제 대기 상태가 되면 로그 그룹·버킷의 암호화된 로그를 읽을 수 없다.
-2. state 버킷 기본 암호화를 SSE-S3로 되돌린다.
-
-```bash
-aws s3api put-bucket-encryption --bucket cnb-terraform-state-e84fa8 --server-side-encryption-configuration "{\"Rules\":[{\"ApplyServerSideEncryptionByDefault\":{\"SSEAlgorithm\":\"AES256\"}}]}"
-```
-
-3. `terraform destroy`. 키는 즉시 지워지지 않고 7일 삭제 대기 상태가 된다(요금 없음). EBS 기본 암호화 설정도 함께 해제된다.
-4. 확인:
+2. `terraform destroy`. state 버킷은 SSE-S3라 키 삭제와 관계없이 state를 계속 쓸 수 있다. 키는 즉시 지워지지 않고 7일 삭제 대기 상태가 된다(요금 없음). EBS 기본 암호화 설정도 함께 해제된다.
+3. 확인:
 
 ```bash
 aws kms describe-key --key-id <키 ID> --query "KeyMetadata.[KeyState,DeletionDate]"
@@ -177,7 +167,7 @@ aws kms describe-key --key-id <키 ID> --query "KeyMetadata.[KeyState,DeletionDa
 
 `PendingDeletion`과 삭제 예정일을 캡처해 5.3 정리 증빙에 넣는다.
 
-5. 대기 기간 안에 복구가 필요하면 다음 명령으로 취소한다.
+4. 대기 기간 안에 복구가 필요하면 다음 명령으로 취소한다.
 
 ```bash
 aws kms cancel-key-deletion --key-id <키 ID>

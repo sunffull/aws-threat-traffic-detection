@@ -53,7 +53,7 @@ locals {
 
 # 제19조②: AWS 관리형 키는 정책 변경·수동 교체·삭제 예약이 불가해 고객 관리형 키 1개로 주입·운용·갱신·폐기 절차를 구현
 resource "aws_kms_key" "customer_managed" {
-  description             = "${var.project_name} S등급 데이터(state·로그·EBS) 암호화용 고객 관리형 키"
+  description             = "${var.project_name} S등급 데이터(로그·EBS) 암호화용 고객 관리형 키"
   enable_key_rotation     = true
   rotation_period_in_days = var.key_rotation_period_in_days
   deletion_window_in_days = var.key_deletion_window_in_days
