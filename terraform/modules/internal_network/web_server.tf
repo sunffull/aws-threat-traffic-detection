@@ -55,7 +55,6 @@ resource "aws_security_group" "web_server_sg" {
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
   security_group_id = aws_security_group.web_server_sg.id
 
-  # 이 속성에 지정한 sg가 적용된 리소스를 출발지로 하는 인바운드 트래픽 허용
   referenced_security_group_id = aws_security_group.alb_sg.id
   ip_protocol                  = "tcp"
   from_port                    = 80
