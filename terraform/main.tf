@@ -37,3 +37,14 @@ module "transit_gateway" {
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
+
+module "vpc_endpoints" {
+  source = "./modules/vpc_endpoints"
+
+  project_name = var.project_name
+  aws_region   = var.aws_region
+
+  vpc_id              = module.internal_network.vpc_id
+  route_table_ids     = module.internal_network.private_route_table_ids
+  s3_read_object_arns = var.s3_read_object_arns
+}

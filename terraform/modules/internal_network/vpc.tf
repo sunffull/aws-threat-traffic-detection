@@ -2,6 +2,10 @@ resource "aws_vpc" "internal" {
   #checkov:skip=CKV2_AWS_11: WBS 3.2 작업 완료 후 해소 예정
   cidr_block = "10.1.0.0/16"
 
+  # 내부망에서 AWS 제공 DNS를 사용해 S3 서비스 이름을 해석한다.
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+
   tags = {
     Name = "internal-vpc"
   }
