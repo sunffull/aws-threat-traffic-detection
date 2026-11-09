@@ -17,6 +17,7 @@ resource "aws_instance" "vpn_server" {
   ebs_optimized = true
 
   vpc_security_group_ids = [aws_security_group.vpn_server.id]
+  iam_instance_profile   = aws_iam_instance_profile.vpn_server.name
 
   associate_public_ip_address = false
 
