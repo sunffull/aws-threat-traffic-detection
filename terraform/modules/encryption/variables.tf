@@ -8,6 +8,35 @@ variable "aws_region" {
   type        = string
 }
 
+variable "cloudtrail_name" {
+  description = "키 사용을 허용할 CloudTrail Trail 이름(WBS 3.2)"
+  type        = string
+}
+
+variable "key_administrator_arns" {
+  description = "키를 관리(정책 변경·교체·삭제 예약)할 IAM 사용자·역할 ARN. 키를 암호화에 쓰는 권한은 없음"
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for arn in var.key_administrator_arns : startswith(arn, "arn:")])
+    error_message = "키 관리자는 IAM 사용자·역할 ARN으로 지정해야 합니다."
+  }
+}
+
+variable "key_user_arns" {
+  description = "키로 암호화·복호화할 IAM 사용자·역할 ARN. 키 정책 변경·삭제 권한은 없음"
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for arn in var.key_user_arns : startswith(arn, "arn:")])
+    error_message = "키 사용자는 IAM 사용자·역할 ARN으로 지정해야 합니다."
+  }
+}
+
 variable "key_rotation_period_in_days" {
   description = "고객 관리형 키 자동 교체 주기(일). AWS 허용 범위 90~2560"
   type        = number
