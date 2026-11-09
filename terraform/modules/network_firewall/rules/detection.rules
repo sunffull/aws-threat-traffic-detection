@@ -1,0 +1,6 @@
+# 3.5의 초기 규칙이다. 최종 시나리오별 서명과 SID 할당은 4.1에서 확정한다.
+# 앞선 기본 통행 그룹에서 허용되지 않은 VPN TCP 시도를 기록한다.
+# 이 alert는 허용 규칙이 아니다. 이후 기본 drop_strict가 계속 적용된다.
+alert tcp $VPN_NET any -> $HOME_NET any (msg:"CNB VPN TCP outside base pass rules"; sid:2000001; rev:1;)
+# VPN 응답을 인터넷 송신으로 오인하지 않도록 별도 INTERNET_NET을 사용한다.
+drop ip $INTERNAL_NET any -> $INTERNET_NET any (msg:"CNB block internal internet egress"; sid:2000002; rev:1;)

@@ -1,0 +1,9 @@
+# 기본 통행은 탐지 그룹 활성화 여부와 관계없이 유지한다.
+# TCP 연결의 첫 패킷부터 허용해야 하므로 flow:established 조건을 붙이지 않는다.
+pass tcp $VPN_NET any -> $INTERNAL_NET 80 (msg:"CNB allow VPN web access"; sid:1000001; rev:1;)
+pass tcp $ADMIN_NET any -> $WEB_NET 22 (msg:"CNB allow administrator SSH"; sid:1000002; rev:1;)
+%{ if install_mode ~}
+# 설치 모드만 인터넷 HTTP·HTTPS 통행을 허용한다. scenario7_route와 연동하지 않는다.
+pass tcp $WEB_NET any -> $INTERNET_NET 80 (msg:"CNB allow installation HTTP"; sid:1000003; rev:1;)
+pass tcp $WEB_NET any -> $INTERNET_NET 443 (msg:"CNB allow installation HTTPS"; sid:1000004; rev:1;)
+%{ endif ~}
