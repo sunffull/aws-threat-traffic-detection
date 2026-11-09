@@ -1,3 +1,4 @@
+# NACL 정책과 서브넷 연결
 locals {
   # NACL은 Prefix List ID를 지원하지 않으므로 CIDR별 규칙을 생성한다.
   s3_nacl_cidrs = tolist(data.aws_prefix_list.s3.cidr_blocks)

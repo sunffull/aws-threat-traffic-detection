@@ -56,37 +56,3 @@ resource "aws_lb_listener" "web_server_alb_http_listener" {
     Name = "internal-web-server-alb-http-listener"
   }
 }
-
-resource "aws_security_group" "web_server_alb" {
-  vpc_id = aws_vpc.internal.id
-
-  tags = {
-    Name = "internal-web-server-alb-sg"
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_http" {
-  security_group_id = aws_security_group.web_server_alb.id
-
-  cidr_ipv4   = var.vpn_client_cidr_block
-  ip_protocol = "tcp"
-  from_port   = 80
-  to_port     = 80
-
-  tags = {
-    Name = "internal-web-server-alb-sg-ingress-http"
-  }
-}
-
-resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_http" {
-  security_group_id = aws_security_group.web_server_alb.id
-
-  referenced_security_group_id = aws_security_group.web_server.id
-  ip_protocol                  = "tcp"
-  from_port                    = 80
-  to_port                      = 80
-
-  tags = {
-    Name = "internal-web-server-alb-sg-egress-http"
-  }
-}

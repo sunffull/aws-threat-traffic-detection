@@ -1,3 +1,4 @@
+# NACL 정책과 서브넷 연결
 locals {
   public_ingress_rules = {
     NA01 = {

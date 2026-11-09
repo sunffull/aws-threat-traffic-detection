@@ -7,18 +7,6 @@ resource "aws_vpc" "internal" {
   }
 }
 
-# checkov 대응 - 기본 보안그룹 제거
-resource "aws_default_security_group" "default" {
-  vpc_id = aws_vpc.internal.id
-
-  ingress = []
-  egress  = []
-
-  tags = {
-    Name = "internal-default-security-group"
-  }
-}
-
 resource "aws_subnet" "private_2a" {
   vpc_id            = aws_vpc.internal.id
   cidr_block        = "10.1.1.0/24"

@@ -1,3 +1,4 @@
+# NACL 정책과 서브넷 연결
 locals {
   inspection_ingress_rules = {
     IT01 = {
