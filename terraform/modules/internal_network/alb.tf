@@ -1,5 +1,6 @@
 resource "aws_lb" "web_server_alb" {
   #checkov:skip=CKV2_AWS_20: WBS A7의 HTTP 시연 방침에 따라 HTTPS 리디렉션 미사용
+  #checkov:skip=CKV_AWS_91: ALB 접근 로그는 아티팩트상 정의된 사항이 아니고, 해소 필요할 경우 추가적인 공수 소요로 인해 예외 처리
 
   name               = "web-server-alb"
   internal           = true
