@@ -16,7 +16,8 @@ data "aws_prefix_list" "s3" {
 
 # 웹서버 보안 그룹
 resource "aws_security_group" "web_server" {
-  vpc_id = aws_vpc.internal.id
+  vpc_id      = aws_vpc.internal.id
+  description = "Internal web server access"
 
   tags = {
     Name = "internal-web-server-sg"
@@ -25,6 +26,7 @@ resource "aws_security_group" "web_server" {
 
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
   security_group_id = aws_security_group.web_server.id
+  description       = "HTTP from ALB"
 
   referenced_security_group_id = aws_security_group.web_server_alb.id
   ip_protocol                  = "tcp"
@@ -38,6 +40,7 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
 
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_ssh" {
   security_group_id = aws_security_group.web_server.id
+  description       = "SSH from management VPN clients"
 
   # VPN 사용자 /16 대역의 첫 /24를 관리용으로 사용한다.
   cidr_ipv4   = cidrsubnet(var.vpn_client_cidr_block, 8, 0)
@@ -52,6 +55,7 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_ssh" {
 
 resource "aws_vpc_security_group_egress_rule" "web_server_sg_egress_s3" {
   security_group_id = aws_security_group.web_server.id
+  description       = "HTTPS to S3"
 
   prefix_list_id = data.aws_prefix_list.s3.id
   ip_protocol    = "tcp"
@@ -71,6 +75,7 @@ resource "aws_vpc_security_group_egress_rule" "web_server_sg_egress_install" {
   } : {}
 
   security_group_id = aws_security_group.web_server.id
+  description       = "Internet ${upper(each.key)} during installation"
 
   cidr_ipv4   = "0.0.0.0/0"
   ip_protocol = "tcp"
@@ -84,7 +89,8 @@ resource "aws_vpc_security_group_egress_rule" "web_server_sg_egress_install" {
 
 # ALB 보안 그룹
 resource "aws_security_group" "web_server_alb" {
-  vpc_id = aws_vpc.internal.id
+  vpc_id      = aws_vpc.internal.id
+  description = "Internal web ALB access"
 
   tags = {
     Name = "internal-web-server-alb-sg"
@@ -93,6 +99,7 @@ resource "aws_security_group" "web_server_alb" {
 
 resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_http" {
   security_group_id = aws_security_group.web_server_alb.id
+  description       = "HTTP from VPN clients"
 
   cidr_ipv4   = var.vpn_client_cidr_block
   ip_protocol = "tcp"
@@ -106,6 +113,7 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_http" 
 
 resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_http" {
   security_group_id = aws_security_group.web_server_alb.id
+  description       = "HTTP to web server"
 
   referenced_security_group_id = aws_security_group.web_server.id
   ip_protocol                  = "tcp"
