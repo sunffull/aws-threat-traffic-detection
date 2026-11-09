@@ -9,6 +9,8 @@ data "aws_ami" "ubuntu" {
 }
 
 resource "aws_instance" "web_server" {
+  #checkov:skip=CKV_AWS_126: 추가 과금 방지를 위해 EC2 상세 모니터링 미사용
+
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.medium"
   subnet_id     = aws_subnet.private_2a.id
