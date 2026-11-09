@@ -82,3 +82,17 @@ variable "inspection_vpc_cidr_block" {
   type        = string
   default     = "10.2.0.0/16"
 }
+
+variable "kms_key_arn" {
+  description = "Network Firewall 암호화에 사용할 기존 대칭형 고객 관리형 KMS 키 ARN"
+  type        = string
+  nullable    = false
+
+  validation {
+    condition = can(regex(
+      "^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+$",
+      var.kms_key_arn
+    ))
+    error_message = "기존 고객 관리형 KMS 키의 key ARN을 입력하세요."
+  }
+}

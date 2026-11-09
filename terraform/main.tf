@@ -41,6 +41,8 @@ module "transit_gateway" {
 module "network_firewall" {
   source = "./modules/network_firewall"
 
+  kms_key_arn = var.network_firewall_kms_key_arn
+
   project_name               = var.project_name
   vpc_id                     = module.inspection_network.vpc_id
   firewall_subnet_id         = module.inspection_network.firewall_subnet_id

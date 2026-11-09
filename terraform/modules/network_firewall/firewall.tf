@@ -6,6 +6,7 @@ locals {
   rule_ip_sets = {
     HOME_NET     = local.home_networks
     VPN_NET      = [var.vpn_client_cidr_block]
+    ATTACK_NET   = [cidrsubnet(var.vpn_client_cidr_block, 8, 1)]
     ADMIN_NET    = [cidrsubnet(var.vpn_client_cidr_block, 8, 0)]
     INTERNAL_NET = [var.internal_vpc_cidr_block]
     WEB_NET      = [var.web_server_subnet_cidr_block]
@@ -21,6 +22,11 @@ locals {
 
 # 두 그룹 모두 생성해 4.1 담당자가 탐지 그룹의 참조 여부와 별개로 룰을 관리한다.
 resource "aws_networkfirewall_rule_group" "base" {
+  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
+  encryption_configuration {
+    key_id = var.kms_key_arn
+    type   = "CUSTOMER_KMS"
+  }
   name        = "${var.project_name}-base-pass"
   description = "Always-on base pass rules and conditional installation rules"
   type        = "STATEFUL"
@@ -52,6 +58,11 @@ resource "aws_networkfirewall_rule_group" "base" {
 }
 
 resource "aws_networkfirewall_rule_group" "detection" {
+  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
+  encryption_configuration {
+    key_id = var.kms_key_arn
+    type   = "CUSTOMER_KMS"
+  }
   name        = "${var.project_name}-detection"
   description = "Initial detection rules to be refined in WBS 4.1"
   type        = "STATEFUL"
@@ -81,6 +92,11 @@ resource "aws_networkfirewall_rule_group" "detection" {
 }
 
 resource "aws_networkfirewall_firewall_policy" "main" {
+  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
+  encryption_configuration {
+    key_id = var.kms_key_arn
+    type   = "CUSTOMER_KMS"
+  }
   name = "${var.project_name}-firewall-policy"
 
   firewall_policy {
@@ -110,6 +126,11 @@ resource "aws_networkfirewall_firewall_policy" "main" {
 }
 
 resource "aws_networkfirewall_firewall" "main" {
+  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
+  encryption_configuration {
+    key_id = var.kms_key_arn
+    type   = "CUSTOMER_KMS"
+  }
   name                = "${var.project_name}-network-firewall"
   vpc_id              = var.vpc_id
   firewall_policy_arn = aws_networkfirewall_firewall_policy.main.arn

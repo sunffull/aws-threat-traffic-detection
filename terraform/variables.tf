@@ -27,3 +27,9 @@ variable "enable_firewall_detection_rules" {
   type        = bool
   default     = false
 }
+
+variable "network_firewall_kms_key_arn" {
+  description = "Network Firewall에 사용할 기존 고객 관리형 KMS 키 ARN. PR #11 통합 후 모듈 출력으로 연결"
+  type        = string
+  nullable    = false
+}
