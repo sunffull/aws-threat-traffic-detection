@@ -20,9 +20,21 @@ resource "aws_s3_bucket" "cloudtrail" {
   #checkov:skip=CKV2_AWS_61: 최종 보고서 작성 후 두 로그 버킷을 수동으로 정리하므로 자동 만료 규칙 미사용
   #checkov:skip=CKV2_AWS_62: 두 S3 버킷은 로그 보관용이며 객체 생성·삭제 이벤트를 처리하는 후속 작업이 없어 이벤트 알림 미사용
   #checkov:skip=CKV_AWS_144: WBS 3.2에서 교차 리전 복제를 요구하지 않으며 단일 리전 로그 보관으로 시연 범위를 제한
-  #checkov:skip=CKV_AWS_145: TODO - WBS 3.3 고객 관리형 KMS 키와 AWS Config 전달 권한 준비 후 공유 버킷에 기본 SSE-KMS 적용
 
   bucket = "${local.bucket_name_prefix}-cloudtrail"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "cloudtrail" {
+  bucket = aws_s3_bucket.cloudtrail.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = var.kms_key_arn
+    }
+
+    bucket_key_enabled = true
+  }
 }
 
 # 액세스 로그 저장 요청이 다시 기록되는 루프를 피하기 위해 수신 버킷 분리

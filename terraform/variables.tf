@@ -22,6 +22,12 @@ variable "scenario7_route" {
   default     = false
 }
 
+variable "logging_kms_key_arn" {
+  description = "로깅 리소스 암호화에 사용할 WBS 3.3 고객 관리형 KMS 키 ARN"
+  type        = string
+  nullable    = false
+}
+
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
   type = object({

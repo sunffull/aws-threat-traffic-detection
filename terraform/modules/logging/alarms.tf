@@ -10,9 +10,8 @@ locals {
 }
 
 resource "aws_sns_topic" "security_alarms" {
-  #checkov:skip=CKV_AWS_26: TODO - WBS 3.3 고객 관리형 KMS 키와 정책 준비 후 SNS 토픽의 kms_master_key_id에 연결
-
-  name = "${var.project_name}-security-alarms"
+  name              = "${var.project_name}-security-alarms"
+  kms_master_key_id = var.kms_key_arn
 }
 
 resource "aws_sns_topic_policy" "security_alarms" {

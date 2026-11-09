@@ -23,7 +23,10 @@ output "config_delivery_destination" {
     s3_key_prefix  = local.config_key_prefix
   }
 
-  depends_on = [aws_s3_bucket_policy.cloudtrail]
+  depends_on = [
+    aws_s3_bucket_policy.cloudtrail,
+    aws_s3_bucket_server_side_encryption_configuration.cloudtrail,
+  ]
 }
 
 output "security_alarm_topic_arn" {
