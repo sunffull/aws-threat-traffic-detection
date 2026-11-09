@@ -21,3 +21,9 @@ variable "scenario7_route" {
   type        = bool
   default     = false
 }
+
+variable "enable_firewall_detection_rules" {
+  description = "네트워크 방화벽 탐지·차단 그룹의 정책 연결 여부"
+  type        = bool
+  default     = false
+}

@@ -37,3 +37,28 @@ module "transit_gateway" {
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
+
+module "network_firewall" {
+  source = "./modules/network_firewall"
+
+  project_name               = var.project_name
+  vpc_id                     = module.inspection_network.vpc_id
+  firewall_subnet_id         = module.inspection_network.firewall_subnet_id
+  firewall_availability_zone = module.inspection_network.firewall_availability_zone
+  transit_route_table_id     = module.inspection_network.transit_route_table_id
+
+  internal_vpc_cidr_block = module.internal_network.vpc_cidr_block
+  install_mode            = var.install_mode
+  enable_detection_rules  = var.enable_firewall_detection_rules
+
+  # PR #9 병합 후 실제 로그 그룹 출력을 아래 형태로 연결한다.
+  # 로그 그룹 이름만 하드코딩하면 생성·권한 준비 여부가 보장되지 않는다.
+  # log_groups = {
+  #   alert_name = module.logging.log_groups["network_firewall_alert"].name
+  #   flow_name  = module.logging.log_groups["network_firewall_flow"].name
+  # }
+
+  # PR #13 병합 후 기본 대역값 대신 다음 출력을 연결한다.
+  # vpn_client_cidr_block        = module.demilitarized_zone.vpn_client_cidr_block
+  # web_server_subnet_cidr_block = module.internal_network.web_server_subnet_cidr_block
+}
