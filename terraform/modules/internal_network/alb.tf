@@ -23,10 +23,11 @@ resource "aws_lb_target_group" "web_server_alb" {
   protocol    = "HTTP"
   port        = 80
 
+  # TODO(4.0): 웹서버가 정적 페이지를 HTTP 200으로 제공하도록 구성해야한다.
   health_check {
     protocol = "HTTP"
     port     = "traffic-port"
-    path     = "/"
+    path     = "/health.html"
     matcher  = "200"
   }
 
