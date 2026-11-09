@@ -16,3 +16,8 @@ output "transit_subnet_ids" {
     aws_subnet.transit_2c.id,
   ]
 }
+
+output "web_server_alb_dns_name" {
+  description = "웹 서버 ALB의 DNS"
+  value       = aws_lb.web_server_alb.dns_name
+}
