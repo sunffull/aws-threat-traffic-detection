@@ -17,11 +17,11 @@ variable "log_group" {
 }
 
 variable "login_rate_limit" {
-  description = "같은 IP의 로그인 요청 속도 제한. uri_path를 포함하는 경로만 셈"
+  description = "같은 IP의 로그인 시도 속도 제한. 경로가 uri_path로 끝나는 POST 요청만 셈"
   type = object({
     limit                 = optional(number, 10)
     evaluation_window_sec = optional(number, 60)
-    uri_path              = optional(string, "login")
+    uri_path              = optional(string, "/login.php")
   })
   default  = {}
   nullable = false

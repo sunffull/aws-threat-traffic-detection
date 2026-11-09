@@ -99,18 +99,39 @@ resource "aws_wafv2_web_acl" "web_acl" {
         evaluation_window_sec = var.login_rate_limit.evaluation_window_sec
         aggregate_key_type    = "IP"
 
+        # 로그인 페이지의 css·이미지 요청은 빼고 로그인 시도(POST)만 셈
         scope_down_statement {
-          byte_match_statement {
-            search_string         = var.login_rate_limit.uri_path
-            positional_constraint = "CONTAINS"
+          and_statement {
+            statement {
+              byte_match_statement {
+                search_string         = "POST"
+                positional_constraint = "EXACTLY"
 
-            field_to_match {
-              uri_path {}
+                field_to_match {
+                  method {}
+                }
+
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
             }
 
-            text_transformation {
-              priority = 0
-              type     = "LOWERCASE"
+            statement {
+              byte_match_statement {
+                search_string         = var.login_rate_limit.uri_path
+                positional_constraint = "ENDS_WITH"
+
+                field_to_match {
+                  uri_path {}
+                }
+
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
             }
           }
         }
