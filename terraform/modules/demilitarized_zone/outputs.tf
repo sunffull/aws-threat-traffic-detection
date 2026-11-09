@@ -10,7 +10,7 @@ output "transit_subnet_ids" {
 
 output "vpn_server_public_ip" {
   description = "VPN 서버 접속용 EIP"
-  value       = aws_eip.vpn_server_eip.public_ip
+  value       = aws_eip.vpn_server.public_ip
 }
 
 output "vpn_client_cidr_block" {

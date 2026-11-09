@@ -13,7 +13,7 @@ resource "aws_instance" "vpn_server" {
   instance_type = "t3.micro"
   subnet_id     = aws_subnet.public.id
 
-  vpc_security_group_ids = [aws_security_group.vpn_server_sg.id]
+  vpc_security_group_ids = [aws_security_group.vpn_server.id]
 
   associate_public_ip_address = false
 
@@ -43,7 +43,7 @@ resource "aws_instance" "vpn_server" {
   }
 }
 
-resource "aws_security_group" "vpn_server_sg" {
+resource "aws_security_group" "vpn_server" {
   vpc_id = aws_vpc.dmz.id
 
   tags = {
@@ -52,7 +52,7 @@ resource "aws_security_group" "vpn_server_sg" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "vpn_server_sg_ingress" {
-  security_group_id = aws_security_group.vpn_server_sg.id
+  security_group_id = aws_security_group.vpn_server.id
 
   cidr_ipv4   = "0.0.0.0/0"
   ip_protocol = "udp"
@@ -65,7 +65,7 @@ resource "aws_vpc_security_group_ingress_rule" "vpn_server_sg_ingress" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "vpn_server_sg_egress" {
-  security_group_id = aws_security_group.vpn_server_sg.id
+  security_group_id = aws_security_group.vpn_server.id
 
   cidr_ipv4   = "0.0.0.0/0"
   ip_protocol = "-1"
@@ -75,7 +75,7 @@ resource "aws_vpc_security_group_egress_rule" "vpn_server_sg_egress" {
   }
 }
 
-resource "aws_eip" "vpn_server_eip" {
+resource "aws_eip" "vpn_server" {
   domain = "vpc"
 
   tags = {
@@ -83,8 +83,8 @@ resource "aws_eip" "vpn_server_eip" {
   }
 }
 
-resource "aws_eip_association" "vpn_server_eip" {
-  allocation_id = aws_eip.vpn_server_eip.id
+resource "aws_eip_association" "vpn_server" {
+  allocation_id = aws_eip.vpn_server.id
   instance_id   = aws_instance.vpn_server.id
 
   depends_on = [aws_internet_gateway.dmz]

@@ -17,7 +17,7 @@ resource "aws_instance" "web_server" {
   instance_type = "t3.medium"
   subnet_id     = aws_subnet.private_2a.id
 
-  vpc_security_group_ids = [aws_security_group.web_server_sg.id]
+  vpc_security_group_ids = [aws_security_group.web_server.id]
 
   associate_public_ip_address = false
 
@@ -44,7 +44,7 @@ resource "aws_instance" "web_server" {
   }
 }
 
-resource "aws_security_group" "web_server_sg" {
+resource "aws_security_group" "web_server" {
   vpc_id = aws_vpc.internal.id
 
   tags = {
@@ -53,7 +53,7 @@ resource "aws_security_group" "web_server_sg" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
-  security_group_id = aws_security_group.web_server_sg.id
+  security_group_id = aws_security_group.web_server.id
 
   referenced_security_group_id = aws_security_group.web_server_alb.id
   ip_protocol                  = "tcp"
@@ -66,7 +66,7 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_ssh" {
-  security_group_id = aws_security_group.web_server_sg.id
+  security_group_id = aws_security_group.web_server.id
 
   # VPN 사용자 /16 대역의 첫 /24를 관리용으로 사용한다.
   cidr_ipv4   = cidrsubnet(var.vpn_client_cidr_block, 8, 0)
@@ -80,7 +80,7 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_ssh" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "web_server_sg_egress_s3" {
-  security_group_id = aws_security_group.web_server_sg.id
+  security_group_id = aws_security_group.web_server.id
 
   prefix_list_id = data.aws_prefix_list.s3.id
   ip_protocol    = "tcp"
@@ -99,7 +99,7 @@ resource "aws_vpc_security_group_egress_rule" "web_server_sg_egress_install" {
     https = 443
   } : {}
 
-  security_group_id = aws_security_group.web_server_sg.id
+  security_group_id = aws_security_group.web_server.id
 
   cidr_ipv4   = "0.0.0.0/0"
   ip_protocol = "tcp"
