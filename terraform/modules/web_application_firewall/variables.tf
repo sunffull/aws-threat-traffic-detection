@@ -3,7 +3,6 @@ variable "project_name" {
   type        = string
 }
 
-# 리소스 생성 전에도 연결 여부를 판정할 수 있도록 ARN을 담은 객체의 유무로 분기
 variable "load_balancer" {
   description = "Web ACL을 연결할 내부 ALB(WBS 3.1). 미지정 시 연결 생략"
   type        = object({ arn = string })
