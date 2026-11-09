@@ -27,7 +27,8 @@ resource "aws_instance" "web_server" {
 
   metadata_options {
     http_endpoint = "enabled"
-    http_tokens   = "required"
+    # 시나리오 4 전용: IMDSv1 허용을 Checkov가 탐지하는지 검증한다. 배포·병합 금지.
+    http_tokens = "optional"
   }
 
   root_block_device {
