@@ -21,14 +21,23 @@ AWS 관리형 키(`aws/s3`, `aws/ebs` 등)는 키 정책 변경, 수동 교체, 
 
 키 정책 허용 주체:
 
-| 주체 | 허용 동작 | 이유 |
-|---|---|---|
-| 계정 루트(IAM 위임) | `kms:*` | 1.0 인프라 관리 그룹, 4.3 Lambda 실행 역할에 IAM 정책으로 권한을 준다 |
-| `logs.ap-northeast-2.amazonaws.com` | Encrypt·Decrypt·GenerateDataKey 등 | 로그 그룹 암호화. 이 계정·리전 로그 그룹 컨텍스트로 한정 |
-| `cloudtrail.amazonaws.com` | GenerateDataKey, DescribeKey | CloudTrail 로그 파일 암호화. 이 계정 Trail로 한정 |
+| Sid | 주체 | 허용 동작 | 이유 |
+|---|---|---|---|
+| `AllowAccountIamPolicies` | 계정 주체(`:root`) | `kms:*` | IAM 정책으로 권한을 위임하고 키가 관리 불가 상태가 되는 것을 막음(AWS 기본 키 정책) |
+| `AllowKeyAdministrators` | `kms_key_administrator_arns` | 관리 동작(정책 변경·교체·삭제 예약) | 금융보안원 안내서 4.3 키별 관리자 지정. 암호화·복호화 권한은 없음 |
+| `AllowKeyUsers`, `AllowKeyUsersAttachPersistentResources` | `kms_key_user_arns` | 암호화·복호화, AWS 서비스용 grant | 안내서 4.4 목적별 사용 권한 |
+| `AllowCloudWatchLogsEncryption` | `logs.ap-northeast-2.amazonaws.com` | Encrypt·Decrypt·GenerateDataKey 등 | 로그 그룹 암호화. 이 계정·리전 로그 그룹으로 한정 |
+| `AllowCloudTrailEncryption`·`Decrypt`·`DescribeKey` | `cloudtrail.amazonaws.com` | GenerateDataKey, Decrypt, DescribeKey | Trail `cnb-cloudtrail` 하나로 한정(`aws:SourceArn`) |
+| `AllowCloudWatchAlarmsPublishToEncryptedTopic` | `cloudwatch.amazonaws.com` | GenerateDataKey, Decrypt | 3.2 차단 알람이 암호화된 SNS 토픽에 게시 |
 
-서비스 주체는 IAM 권한만으로는 키를 쓸 수 없다. 키 정책에서 빠지면 로그 그룹 생성이 실패하거나 CloudTrail 전달이 멈춘다.
-Lambda 환경 변수 암호화(4.3)는 서비스 주체가 아니라 함수 실행 역할의 권한으로 동작하므로, 4.3에서 실행 역할에 이 키에 대한 `kms:Decrypt`를 부여한다.
+관리자·사용자 ARN은 계정 ID가 들어가므로 `terraform/terraform.tfvars`(커밋 제외)에 적는다. 비워 두면 해당 문장은 만들지 않는다.
+
+```hcl
+kms_key_administrator_arns = ["arn:aws:iam::<계정 ID>:user/<키 관리자>"]
+kms_key_user_arns          = ["arn:aws:iam::<계정 ID>:user/<인프라 담당자>"]
+```
+
+Lambda 환경 변수 암호화(4.3)는 서비스 주체가 아니라 함수를 만드는 사람과 실행 역할의 권한으로 동작한다. 4.3 담당자를 키 사용자로 넣거나 실행 역할에 `kms:Decrypt`를 준다.
 
 ## 3. 등급별 차등 적용
 
@@ -85,9 +94,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "example" {
   }
 }
 
-# 3.2 CloudWatch 로그 그룹 / CloudTrail
+# 3.2 CloudWatch 로그 그룹 / CloudTrail / SNS 토픽(kms_master_key_id)
 kms_key_id = var.kms_key_arn
 ```
+
+CloudTrail은 버킷 기본 암호화에만 맡기지 말고 Trail에 `kms_key_id`를 지정한다. 키 정책이 CloudTrail 암호화 컨텍스트와 Trail ARN을 조건으로 허용하기 때문이다.
 
 ### 4.3 Terraform state 버킷 암호화
 
@@ -112,7 +123,41 @@ aws kms rotate-key-on-demand --key-id alias/cnb-customer-managed
 aws kms list-key-rotations --key-id alias/cnb-customer-managed
 ```
 
-### 4.5 폐기(삭제 예약) — 5.3 정리 시
+### 4.5 비활성화와 유출 대응
+
+키 유출이 의심되면 먼저 비활성화해 모든 암호화·복호화를 멈춘다. 삭제와 달리 즉시 되돌릴 수 있다.
+
+```bash
+aws kms disable-key --key-id alias/cnb-customer-managed
+```
+
+```bash
+aws kms enable-key --key-id alias/cnb-customer-managed
+```
+
+유출이 확인되면 새 키를 만들어 별칭을 옮기고(`aws kms update-alias`), 데이터를 새 키로 다시 암호화한 뒤 예전 키를 삭제 예약한다.
+
+### 4.6 권한 현황 점검과 알고리즘 확인
+
+키 정책에 등록된 관리자·사용자를 확인한다(안내서 4.3·4.4).
+
+```bash
+aws kms get-key-policy --key-id alias/cnb-customer-managed --policy-name default --output text
+```
+
+KMS 관리 권한을 IAM으로 받은 주체를 확인한다.
+
+```bash
+aws iam list-entities-for-policy --policy-arn arn:aws:iam::aws:policy/AWSKeyManagementServicePowerUser
+```
+
+알고리즘이 `SYMMETRIC_DEFAULT`(AES-256-GCM)인지 확인한다(안내서 4.5).
+
+```bash
+aws kms describe-key --key-id alias/cnb-customer-managed --query "KeyMetadata.EncryptionAlgorithms"
+```
+
+### 4.7 폐기(삭제 예약) — 5.3 정리 시
 
 이 키로 암호화된 state를 같은 state가 관리한다. destroy 중에 키가 삭제 대기 상태로 바뀌면 이후 state 쓰기가 `KMSInvalidStateException`으로 실패하므로 아래 순서를 지킨다.
 
