@@ -18,13 +18,24 @@ resource "aws_wafv2_web_acl" "web_acl" {
     priority = 10
 
     override_action {
-      none {}
+      dynamic "none" {
+        for_each = var.rule_action_mode == "BLOCK" ? [1] : []
+
+        content {}
+      }
+
+      dynamic "count" {
+        for_each = var.rule_action_mode == "COUNT" ? [1] : []
+
+        content {}
+      }
     }
 
     statement {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
+        version     = var.managed_rule_group_versions.common_rule_set
       }
     }
 
@@ -40,13 +51,24 @@ resource "aws_wafv2_web_acl" "web_acl" {
     priority = 20
 
     override_action {
-      none {}
+      dynamic "none" {
+        for_each = var.rule_action_mode == "BLOCK" ? [1] : []
+
+        content {}
+      }
+
+      dynamic "count" {
+        for_each = var.rule_action_mode == "COUNT" ? [1] : []
+
+        content {}
+      }
     }
 
     statement {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesSQLiRuleSet"
+        version     = var.managed_rule_group_versions.sql_database
       }
     }
 
@@ -69,6 +91,7 @@ resource "aws_wafv2_web_acl" "web_acl" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        version     = var.managed_rule_group_versions.known_bad_inputs
       }
     }
 
@@ -84,7 +107,17 @@ resource "aws_wafv2_web_acl" "web_acl" {
     priority = 40
 
     action {
-      block {}
+      dynamic "block" {
+        for_each = var.rule_action_mode == "BLOCK" ? [1] : []
+
+        content {}
+      }
+
+      dynamic "count" {
+        for_each = var.rule_action_mode == "COUNT" ? [1] : []
+
+        content {}
+      }
     }
 
     statement {

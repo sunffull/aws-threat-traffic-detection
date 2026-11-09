@@ -35,3 +35,28 @@ variable "login_rate_limit" {
     error_message = "평가 창은 60, 120, 300, 600초 중 하나여야 합니다."
   }
 }
+
+variable "rule_action_mode" {
+  description = "Core rule set·SQL database·로그인 속도 제한 룰의 처리 방식. COUNT는 차단하지 않고 로그에만 남기는 시험 모드, BLOCK은 차단. Known bad inputs는 항상 차단"
+  type        = string
+  default     = "BLOCK"
+
+  validation {
+    condition     = contains(["COUNT", "BLOCK"], var.rule_action_mode)
+    error_message = "rule_action_mode는 COUNT 또는 BLOCK이어야 합니다."
+  }
+}
+
+variable "managed_rule_group_versions" {
+  description = "관리형 룰 그룹의 고정 버전. AWS 기본 버전이 바뀌어도 시험 결과가 달라지지 않도록 고정"
+  type = object({
+    common_rule_set  = string
+    sql_database     = string
+    known_bad_inputs = string
+  })
+  default = {
+    common_rule_set  = "Version_1.23"
+    sql_database     = "Version_2.5"
+    known_bad_inputs = "Version_1.26"
+  }
+}
