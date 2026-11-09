@@ -26,19 +26,14 @@ locals {
 resource "aws_network_acl" "inspection" {
   vpc_id = aws_vpc.inspection.id
 
+  subnet_ids = [
+    aws_subnet.transit.id,
+    aws_subnet.firewall.id,
+  ]
+
   tags = {
     Name = "inspection-nacl"
   }
-}
-
-resource "aws_network_acl_association" "inspection" {
-  for_each = {
-    transit  = aws_subnet.transit.id
-    firewall = aws_subnet.firewall.id
-  }
-
-  subnet_id      = each.value
-  network_acl_id = aws_network_acl.inspection.id
 }
 
 resource "aws_network_acl_rule" "inspection_ingress" {

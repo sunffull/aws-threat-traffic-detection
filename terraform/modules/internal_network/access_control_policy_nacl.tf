@@ -159,16 +159,12 @@ locals {
 }
 
 resource "aws_network_acl" "private_2a" {
-  vpc_id = aws_vpc.internal.id
+  vpc_id     = aws_vpc.internal.id
+  subnet_ids = [aws_subnet.private_2a.id]
 
   tags = {
     Name = "internal-private-nacl-2a"
   }
-}
-
-resource "aws_network_acl_association" "private_2a" {
-  subnet_id      = aws_subnet.private_2a.id
-  network_acl_id = aws_network_acl.private_2a.id
 }
 
 resource "aws_network_acl_rule" "private_2a_ingress" {
@@ -202,16 +198,12 @@ resource "aws_network_acl_rule" "private_2a_egress" {
 }
 
 resource "aws_network_acl" "private_2c" {
-  vpc_id = aws_vpc.internal.id
+  vpc_id     = aws_vpc.internal.id
+  subnet_ids = [aws_subnet.private_2c.id]
 
   tags = {
     Name = "internal-private-nacl-2c"
   }
-}
-
-resource "aws_network_acl_association" "private_2c" {
-  subnet_id      = aws_subnet.private_2c.id
-  network_acl_id = aws_network_acl.private_2c.id
 }
 
 resource "aws_network_acl_rule" "private_2c_ingress" {
@@ -247,19 +239,14 @@ resource "aws_network_acl_rule" "private_2c_egress" {
 resource "aws_network_acl" "transit" {
   vpc_id = aws_vpc.internal.id
 
+  subnet_ids = [
+    aws_subnet.transit_2a.id,
+    aws_subnet.transit_2c.id,
+  ]
+
   tags = {
     Name = "internal-transit-nacl"
   }
-}
-
-resource "aws_network_acl_association" "transit" {
-  for_each = {
-    transit_2a = aws_subnet.transit_2a.id
-    transit_2c = aws_subnet.transit_2c.id
-  }
-
-  subnet_id      = each.value
-  network_acl_id = aws_network_acl.transit.id
 }
 
 resource "aws_network_acl_rule" "transit_ingress" {

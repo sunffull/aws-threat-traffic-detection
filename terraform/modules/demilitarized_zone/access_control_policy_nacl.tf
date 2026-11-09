@@ -110,16 +110,12 @@ locals {
 }
 
 resource "aws_network_acl" "public" {
-  vpc_id = aws_vpc.dmz.id
+  vpc_id     = aws_vpc.dmz.id
+  subnet_ids = [aws_subnet.public.id]
 
   tags = {
     Name = "dmz-public-nacl"
   }
-}
-
-resource "aws_network_acl_association" "public" {
-  subnet_id      = aws_subnet.public.id
-  network_acl_id = aws_network_acl.public.id
 }
 
 resource "aws_network_acl_rule" "public_ingress" {
@@ -153,16 +149,12 @@ resource "aws_network_acl_rule" "public_egress" {
 }
 
 resource "aws_network_acl" "transit" {
-  vpc_id = aws_vpc.dmz.id
+  vpc_id     = aws_vpc.dmz.id
+  subnet_ids = [aws_subnet.transit.id]
 
   tags = {
     Name = "dmz-transit-nacl"
   }
-}
-
-resource "aws_network_acl_association" "transit" {
-  subnet_id      = aws_subnet.transit.id
-  network_acl_id = aws_network_acl.transit.id
 }
 
 resource "aws_network_acl_rule" "transit_ingress" {
