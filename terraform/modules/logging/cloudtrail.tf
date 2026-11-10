@@ -1,6 +1,32 @@
+resource "aws_iam_role" "cloudtrail_logs" {
+  name = "${var.project_name}-cloudtrail-logs-${var.aws_region}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "cloudtrail.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "cloudtrail_logs" {
+  name = "publish-cloudtrail-logs"
+  role = aws_iam_role.cloudtrail_logs.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource = "${aws_cloudwatch_log_group.logs["cloudtrail"].arn}:log-stream:*"
+    }]
+  })
+}
+
 resource "aws_cloudtrail" "audit" {
-  #checkov:skip=CKV_AWS_252: WBS 3.2의 CloudTrail 범위는 감사 로그의 S3 저장이며 파일 전달 SNS 알림은 구현 범위에서 제외
-  #checkov:skip=CKV2_AWS_10: WBS 3.2의 감사 로그는 S3에 저장하고 WBS 4.6에서 S3 저장본으로 검증하므로 CloudWatch Logs 연동 미사용
+  #checkov:skip=CKV_AWS_252: WBS 3.2에서 S3 로그 파일 전달 SNS 알림은 구현 범위에서 제외
 
   name                          = local.cloudtrail_name
   s3_bucket_name                = aws_s3_bucket.cloudtrail.id
@@ -10,14 +36,18 @@ resource "aws_cloudtrail" "audit" {
   include_global_service_events = true
   enable_log_file_validation    = true
 
+  cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.logs["cloudtrail"].arn}:*"
+  cloud_watch_logs_role_arn  = aws_iam_role.cloudtrail_logs.arn
+
   event_selector {
     include_management_events = true
     read_write_type           = "All"
   }
 
-  # 첫 로그 전달 전에 버킷 권한과 기본 암호화 적용
+  # 첫 로그 전달 전에 S3 버킷 설정과 CloudWatch Logs 쓰기 정책 적용
   depends_on = [
     aws_s3_bucket_policy.cloudtrail,
     aws_s3_bucket_server_side_encryption_configuration.cloudtrail,
+    aws_iam_role_policy.cloudtrail_logs,
   ]
 }

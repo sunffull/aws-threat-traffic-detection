@@ -1,5 +1,6 @@
 locals {
   log_group_names = {
+    cloudtrail             = "/${var.project_name}/cloudtrail"
     network_firewall_alert = "/${var.project_name}/nfw-alert"
     network_firewall_flow  = "/${var.project_name}/nfw-flow"
     # WAF는 aws-waf-logs-로 시작하는 로그 그룹만 대상으로 허용
