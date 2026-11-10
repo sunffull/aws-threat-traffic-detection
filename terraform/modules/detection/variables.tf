@@ -77,7 +77,7 @@ variable "config_log_kms_key_arn" {
   nullable    = false
   default     = ""
   validation {
-    condition     = !var.enable_securityhub || can(regex("^arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.config_log_kms_key_arn))
+    condition     = !var.enable_securityhub || can(regex("^arn:[^:]+:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.config_log_kms_key_arn))
     error_message = "CSPM과 Config 활성화 시 고객 관리형 KMS 키 ARN이 필요합니다."
   }
 }
