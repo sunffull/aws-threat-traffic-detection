@@ -38,18 +38,6 @@ module "transit_gateway" {
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
 
-module "encryption" {
-  source = "./modules/encryption"
-
-  project_name = var.project_name
-  aws_region   = var.aws_region
-
-  cloudtrail_name = "${var.project_name}-cloudtrail"
-
-  key_administrator_iam_user_names = ["hckim", "smdo"]
-  key_user_iam_user_names          = ["hckim", "smdo"]
-}
-
 module "web_application_firewall" {
   source = "./modules/web_application_firewall"
 
