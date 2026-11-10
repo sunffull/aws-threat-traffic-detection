@@ -20,7 +20,7 @@ resource "aws_iam_role" "config_recorder" {
 resource "aws_iam_role_policy_attachment" "config_resource_read" {
   count      = var.enable_securityhub ? 1 : 0
   role       = aws_iam_role.config_recorder[0].name
-  policy_arn = "arn:{data.aws_partition.current.partition}:iam::aws:policy/service-role/AWS_ConfigRole"
+  policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/service-role/AWS_ConfigRole"
 }
 
 resource "aws_iam_role_policy" "config_delivery" {
@@ -34,13 +34,13 @@ resource "aws_iam_role_policy" "config_delivery" {
         Sid      = "CheckDeliveryBucket"
         Effect   = "Allow"
         Action   = ["s3:GetBucketAcl"]
-        Resource = "arn:{data.aws_partition.current.partition}:s3:::${var.config_log_bucket_name}"
+        Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.config_log_bucket_name}"
       },
       {
         Sid       = "WriteConfigPrefixOnly"
         Effect    = "Allow"
         Action    = ["s3:PutObject", "s3:PutObjectAcl"]
-        Resource  = "arn:{data.aws_partition.current.partition}:s3:::${var.config_log_bucket_name}/${trim(var.config_log_prefix, "/")}/AWSLogs/${data.aws_caller_identity.detection_account[0].account_id}/Config/*"
+        Resource  = "arn:${data.aws_partition.current.partition}:s3:::${var.config_log_bucket_name}/${trim(var.config_log_prefix, "/")}/AWSLogs/${data.aws_caller_identity.detection_account[0].account_id}/Config/*"
         Condition = { StringEquals = { "s3:x-amz-acl" = "bucket-owner-full-control" } }
       },
       {
