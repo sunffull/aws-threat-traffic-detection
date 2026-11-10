@@ -173,11 +173,3 @@ resource "aws_kms_alias" "customer_managed" {
   name          = "alias/${var.project_name}-customer-managed"
   target_key_id = aws_kms_key.customer_managed.key_id
 }
-
-resource "aws_ebs_encryption_by_default" "ebs" {
-  enabled = true
-}
-
-resource "aws_ebs_default_kms_key" "ebs" {
-  key_arn = aws_kms_key.customer_managed.arn
-}
