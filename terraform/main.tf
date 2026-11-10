@@ -43,7 +43,7 @@ module "logging" {
 
   project_name = var.project_name
   aws_region   = var.aws_region
-  kms_key_arn  = module.encryption.customer_managed_key.arn
+  kms_key_arn  = aws_kms_key.customer_managed.arn
 
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id
@@ -57,7 +57,7 @@ module "security_monitoring" {
 
   project_name = var.project_name
   aws_region   = var.aws_region
-  kms_key_arn  = module.encryption.customer_managed_key.arn
+  kms_key_arn  = aws_kms_key.customer_managed.arn
 
   log_groups = module.logging.log_groups
   monitoring = var.logging_monitoring
