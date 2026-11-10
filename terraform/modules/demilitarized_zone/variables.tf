@@ -41,3 +41,8 @@ variable "vpn_certificate_prefix" {
   type        = string
   nullable    = false
 }
+
+variable "kms_key_arn" {
+  description = "EBS 루트 볼륨 암호화에 쓸 고객 관리형 키 ARN"
+  type        = string
+}

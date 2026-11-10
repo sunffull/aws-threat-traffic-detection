@@ -33,6 +33,7 @@ resource "aws_instance" "web_server" {
   root_block_device {
     encrypted   = true
     volume_type = "gp3"
+    kms_key_id  = var.kms_key_arn
 
     tags = {
       Name = "internal-web-server-root-volume"

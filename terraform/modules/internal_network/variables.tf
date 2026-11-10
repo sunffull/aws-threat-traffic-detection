@@ -13,6 +13,11 @@ variable "vpn_client_cidr_block" {
   type        = string
 }
 
+variable "kms_key_arn" {
+  description = "EBS 루트 볼륨 암호화에 쓸 고객 관리형 키 ARN"
+  type        = string
+}
+
 variable "install_mode" {
   description = "패키지 설치용 내부망 인터넷 경로 활성화 여부"
   type        = bool

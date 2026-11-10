@@ -36,6 +36,7 @@ resource "aws_instance" "vpn_server" {
   root_block_device {
     encrypted   = true
     volume_type = "gp3"
+    kms_key_id  = var.kms_key_arn
 
     tags = {
       Name = "dmz-vpn-server-root-volume"
