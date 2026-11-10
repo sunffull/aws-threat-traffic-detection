@@ -7,7 +7,6 @@ enable_macie_job       = false
 notification_lambda_arn = ""
 config_log_bucket_name = ""
 config_log_prefix = "config"
-config_log_kms_key_arn = ""
 macie_source_bucket_name = ""
 macie_source_prefix = "synthetic/"
 macie_results_bucket_name = ""

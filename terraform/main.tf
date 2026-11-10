@@ -49,7 +49,7 @@ module "detection" {
   notification_lambda_arn   = var.notification_lambda_arn
   config_log_bucket_name    = var.config_log_bucket_name
   config_log_prefix         = var.config_log_prefix
-  config_log_kms_key_arn    = var.config_log_kms_key_arn
+  config_log_kms_key_arn    = aws_kms_key.customer_managed.arn
   enable_macie_job          = var.enable_macie_job
   macie_source_bucket_name  = var.macie_source_bucket_name
   macie_source_prefix       = var.macie_source_prefix
