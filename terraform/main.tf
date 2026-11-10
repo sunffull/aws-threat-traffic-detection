@@ -41,7 +41,7 @@ module "transit_gateway" {
 module "network_firewall" {
   source = "./modules/network_firewall"
 
-  kms_key_arn = var.network_firewall_kms_key_arn
+  kms_key_arn = aws_kms_key.customer_managed.arn
 
   project_name               = var.project_name
   vpc_id                     = module.inspection_network.vpc_id
