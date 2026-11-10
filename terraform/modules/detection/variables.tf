@@ -44,7 +44,7 @@ variable "notification_lambda_arn" {
   nullable    = false
   default     = ""
   validation {
-    condition     = !var.enable_guardduty || can(regex("^arn:aws:lambda:[a-z0-9-]+:[0-9]{12}:function:[A-Za-z0-9_-]+$", var.notification_lambda_arn))
+    condition     = !var.enable_guardduty || can(regex("^arn:[^:]+:lambda:[a-z0-9-]+:[0-9]{12}:function:[A-Za-z0-9_-]+$", var.notification_lambda_arn))
     error_message = "GuardDuty 활성화 시 알림용 Lambda의 별칭 없는 함수 ARN을 입력하세요."
   }
 }
