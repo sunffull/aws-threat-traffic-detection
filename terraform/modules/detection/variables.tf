@@ -132,7 +132,7 @@ variable "macie_results_kms_key_arn" {
   nullable    = false
   default     = ""
   validation {
-    condition     = !var.enable_macie_job || can(regex("^arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.macie_results_kms_key_arn))
+    condition     = !var.enable_macie_job || can(regex("^arn:[^:]+:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.macie_results_kms_key_arn))
     error_message = "Macie 작업에는 결과 암호화용 고객 관리형 KMS 키 ARN이 필요합니다."
   }
 }
