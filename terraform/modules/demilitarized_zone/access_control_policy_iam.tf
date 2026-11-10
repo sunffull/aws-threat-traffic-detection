@@ -48,6 +48,8 @@ data "aws_iam_policy_document" "vpn_server_certificates" {
 }
 
 resource "aws_iam_role_policy" "vpn_server_certificates" {
+  count = var.vpn_certificate_bucket_name == "" ? 0 : 1 # TODO: 인증서 보관 버킷 생성 및 적용 후 조건식 제거
+
   name   = "dmz-vpn-server-certificates-read"
   role   = aws_iam_role.vpn_server.name
   policy = data.aws_iam_policy_document.vpn_server_certificates.json
