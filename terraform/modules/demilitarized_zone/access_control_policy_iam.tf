@@ -1,5 +1,7 @@
+data "aws_partition" "current" {}
+
 locals {
-  vpn_certificate_bucket_arn = "arn:aws:s3:::${var.vpn_certificate_bucket_name}"
+  vpn_certificate_bucket_arn = "arn:${data.aws_partition.current.partition}:s3:::${var.vpn_certificate_bucket_name}"
 }
 
 data "aws_iam_policy_document" "vpn_server_assume_role" {
@@ -57,7 +59,7 @@ resource "aws_iam_role_policy" "vpn_server_certificates" {
 
 resource "aws_iam_role_policy_attachment" "vpn_server_cloudwatch" {
   role       = aws_iam_role.vpn_server.name
-  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+  policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
 
 resource "aws_iam_instance_profile" "vpn_server" {
