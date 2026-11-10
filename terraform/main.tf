@@ -22,8 +22,9 @@ module "internal_network" {
   install_mode       = var.install_mode
   scenario7_route    = var.scenario7_route
 
-  vpn_client_cidr_block = module.demilitarized_zone.vpn_client_cidr_block
-  kms_key_arn           = "" # TODO: 3.3 작업 병합 후 주입 필요.
+  vpn_client_cidr_block     = module.demilitarized_zone.vpn_client_cidr_block
+  kms_key_arn               = "" # TODO: 3.3 작업 병합 후 주입 필요.
+  web_server_ssh_public_key = file("${path.root}/keys/web-server.pub")
 }
 
 module "inspection_network" {

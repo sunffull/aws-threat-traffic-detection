@@ -18,6 +18,11 @@ variable "kms_key_arn" {
   type        = string
 }
 
+variable "web_server_ssh_public_key" {
+  description = "웹서버 관리용 SSH 공개키(OpenSSH 형식). 개인키는 저장소와 state에 두지 않음"
+  type        = string
+}
+
 variable "install_mode" {
   description = "패키지 설치용 내부망 인터넷 경로 활성화 여부"
   type        = bool

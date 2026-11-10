@@ -16,6 +16,7 @@ resource "aws_instance" "web_server" {
   instance_type = "t3.medium"
   subnet_id     = aws_subnet.private_2a.id
   ebs_optimized = true
+  key_name      = aws_key_pair.web_server.key_name
 
   vpc_security_group_ids = [aws_security_group.web_server.id]
 
@@ -42,5 +43,14 @@ resource "aws_instance" "web_server" {
 
   tags = {
     Name = "internal-web-server"
+  }
+}
+
+resource "aws_key_pair" "web_server" {
+  key_name   = "internal-web-server-key"
+  public_key = var.web_server_ssh_public_key
+
+  tags = {
+    Name = "internal-web-server-key"
   }
 }
