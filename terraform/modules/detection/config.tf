@@ -11,7 +11,7 @@ resource "aws_iam_role" "config_recorder" {
       Action    = "sts:AssumeRole"
       Condition = {
         StringEquals = { "AWS:SourceAccount" = data.aws_caller_identity.detection_account[0].account_id }
-        ArnLike      = { "AWS:SourceArn" = "arn:aws:config:${var.aws_region}:${data.aws_caller_identity.detection_account[0].account_id}:*" }
+        ArnLike      = { "AWS:SourceArn" = "arn:${data.aws_partition.current.partition}:config:${var.aws_region}:${data.aws_caller_identity.detection_account[0].account_id}:*" }
       }
     }]
   })
