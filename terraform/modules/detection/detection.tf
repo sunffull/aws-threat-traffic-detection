@@ -1,5 +1,7 @@
 # 3.7 관리형 탐지. 엔진은 AWS, 활성화 범위·권한·연결은 프로젝트가 구성.
 # 제15조①1 관련 구현. 실제 법률 준수 판정은 이 코드만으로 하지 않음.
+data "aws_partition" "current" {}
+
 data "aws_caller_identity" "detection_account" {
   count = var.enable_guardduty || var.enable_securityhub || var.enable_macie ? 1 : 0
 }
