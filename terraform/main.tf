@@ -47,9 +47,9 @@ module "detection" {
   enable_securityhub        = var.enable_securityhub
   enable_macie              = var.enable_macie
   notification_lambda_arn   = var.notification_lambda_arn
-  config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
-  config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
-  config_log_kms_key_arn    = module.encryption.customer_managed_key.arn
+  config_log_bucket_name    = var.config_log_bucket_name
+  config_log_prefix         = var.config_log_prefix
+  config_log_kms_key_arn    = var.config_log_kms_key_arn
   enable_macie_job          = var.enable_macie_job
   macie_source_bucket_name  = var.macie_source_bucket_name
   macie_source_prefix       = var.macie_source_prefix
