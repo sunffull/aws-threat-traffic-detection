@@ -43,7 +43,7 @@ module "logging" {
 
   project_name = var.project_name
   aws_region   = var.aws_region
-  kms_key_arn  = var.logging_kms_key_arn
+  kms_key_arn  = module.encryption.customer_managed_key.arn
 
   monitoring = var.logging_monitoring
 
