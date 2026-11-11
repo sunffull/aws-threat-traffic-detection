@@ -1,5 +1,4 @@
 resource "aws_vpc" "inspection" {
-  #checkov:skip=CKV2_AWS_11: WBS 3.2 작업 완료 후 해소 예정
   cidr_block = "10.2.0.0/16"
 
   tags = {
