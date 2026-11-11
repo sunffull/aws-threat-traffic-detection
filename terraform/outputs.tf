@@ -1,0 +1,4 @@
+output "customer_managed_key_arn" {
+  description = "S3·EBS·CloudWatch Logs·CloudTrail 암호화에 지정할 고객 관리형 키 ARN"
+  value       = aws_kms_key.customer_managed.arn
+}
