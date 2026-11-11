@@ -37,3 +37,28 @@ module "transit_gateway" {
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
+
+module "logging" {
+  source = "./modules/logging"
+
+  project_name = var.project_name
+  aws_region   = var.aws_region
+  kms_key_arn  = aws_kms_key.customer_managed.arn
+
+  vpc_ids = {
+    dmz        = module.demilitarized_zone.vpc_id
+    internal   = module.internal_network.vpc_id
+    inspection = module.inspection_network.vpc_id
+  }
+}
+
+module "security_monitoring" {
+  source = "./modules/security_monitoring"
+
+  project_name = var.project_name
+  aws_region   = var.aws_region
+  kms_key_arn  = aws_kms_key.customer_managed.arn
+
+  log_groups = module.logging.log_groups
+  monitoring = var.logging_monitoring
+}
