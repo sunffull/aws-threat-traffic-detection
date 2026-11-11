@@ -27,7 +27,10 @@ output "web_server_alb_dns_name" {
   value       = aws_lb.web_server_alb.dns_name
 }
 
-output "web_server_alb_arn" {
-  description = "WAF Web ACL을 연결할 웹 서버 ALB ARN"
-  value       = aws_lb.web_server_alb.arn
+output "web_acl" {
+  description = "내부 ALB를 보호하는 WAF Web ACL의 이름과 ARN"
+  value = {
+    name = aws_wafv2_web_acl.web_acl.name
+    arn  = aws_wafv2_web_acl.web_acl.arn
+  }
 }

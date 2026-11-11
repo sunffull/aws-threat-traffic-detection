@@ -16,7 +16,8 @@ module "demilitarized_zone" {
 module "internal_network" {
   source = "./modules/internal_network"
 
-  aws_region = var.aws_region
+  project_name = var.project_name
+  aws_region   = var.aws_region
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
   install_mode       = var.install_mode
@@ -25,6 +26,7 @@ module "internal_network" {
   vpn_client_cidr_block     = module.demilitarized_zone.vpn_client_cidr_block
   kms_key_arn               = aws_kms_key.customer_managed.arn
   web_server_ssh_public_key = file("${path.root}/keys/cnb-web-server.pub")
+  waf_log_group_arn         = module.logging.log_groups["web_application_firewall"].arn
 }
 
 module "inspection_network" {
@@ -47,12 +49,6 @@ module "transit_gateway" {
 
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
-}
-
-module "web_application_firewall" {
-  source = "./modules/web_application_firewall"
-
-  project_name = var.project_name
 }
 
 module "logging" {

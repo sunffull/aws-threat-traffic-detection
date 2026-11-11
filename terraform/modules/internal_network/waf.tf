@@ -19,13 +19,13 @@ resource "aws_wafv2_web_acl" "web_acl" {
 
     override_action {
       dynamic "none" {
-        for_each = var.rule_action_mode == "BLOCK" ? [1] : []
+        for_each = var.waf_rule_action_mode == "BLOCK" ? [1] : []
 
         content {}
       }
 
       dynamic "count" {
-        for_each = var.rule_action_mode == "COUNT" ? [1] : []
+        for_each = var.waf_rule_action_mode == "COUNT" ? [1] : []
 
         content {}
       }
@@ -35,7 +35,7 @@ resource "aws_wafv2_web_acl" "web_acl" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
-        version     = var.managed_rule_group_versions.common_rule_set
+        version     = var.waf_managed_rule_group_versions.common_rule_set
       }
     }
 
@@ -52,13 +52,13 @@ resource "aws_wafv2_web_acl" "web_acl" {
 
     override_action {
       dynamic "none" {
-        for_each = var.rule_action_mode == "BLOCK" ? [1] : []
+        for_each = var.waf_rule_action_mode == "BLOCK" ? [1] : []
 
         content {}
       }
 
       dynamic "count" {
-        for_each = var.rule_action_mode == "COUNT" ? [1] : []
+        for_each = var.waf_rule_action_mode == "COUNT" ? [1] : []
 
         content {}
       }
@@ -68,7 +68,7 @@ resource "aws_wafv2_web_acl" "web_acl" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesSQLiRuleSet"
-        version     = var.managed_rule_group_versions.sql_database
+        version     = var.waf_managed_rule_group_versions.sql_database
       }
     }
 
@@ -91,7 +91,7 @@ resource "aws_wafv2_web_acl" "web_acl" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesKnownBadInputsRuleSet"
-        version     = var.managed_rule_group_versions.known_bad_inputs
+        version     = var.waf_managed_rule_group_versions.known_bad_inputs
       }
     }
 
@@ -108,13 +108,13 @@ resource "aws_wafv2_web_acl" "web_acl" {
 
     action {
       dynamic "block" {
-        for_each = var.rule_action_mode == "BLOCK" ? [1] : []
+        for_each = var.waf_rule_action_mode == "BLOCK" ? [1] : []
 
         content {}
       }
 
       dynamic "count" {
-        for_each = var.rule_action_mode == "COUNT" ? [1] : []
+        for_each = var.waf_rule_action_mode == "COUNT" ? [1] : []
 
         content {}
       }
@@ -122,8 +122,8 @@ resource "aws_wafv2_web_acl" "web_acl" {
 
     statement {
       rate_based_statement {
-        limit                 = var.login_rate_limit.limit
-        evaluation_window_sec = var.login_rate_limit.evaluation_window_sec
+        limit                 = var.waf_login_rate_limit.limit
+        evaluation_window_sec = var.waf_login_rate_limit.evaluation_window_sec
         aggregate_key_type    = "IP"
 
         scope_down_statement {
@@ -146,7 +146,7 @@ resource "aws_wafv2_web_acl" "web_acl" {
 
             statement {
               byte_match_statement {
-                search_string         = var.login_rate_limit.uri_path
+                search_string         = var.waf_login_rate_limit.uri_path
                 positional_constraint = "ENDS_WITH"
 
                 field_to_match {
@@ -179,15 +179,11 @@ resource "aws_wafv2_web_acl" "web_acl" {
 }
 
 resource "aws_wafv2_web_acl_association" "load_balancer" {
-  count = var.load_balancer == null ? 0 : 1
-
-  resource_arn = var.load_balancer.arn
+  resource_arn = aws_lb.web_server_alb.arn
   web_acl_arn  = aws_wafv2_web_acl.web_acl.arn
 }
 
 resource "aws_wafv2_web_acl_logging_configuration" "web_acl" {
-  count = var.log_group == null ? 0 : 1
-
   resource_arn            = aws_wafv2_web_acl.web_acl.arn
-  log_destination_configs = [var.log_group.arn]
+  log_destination_configs = [var.waf_log_group_arn]
 }
