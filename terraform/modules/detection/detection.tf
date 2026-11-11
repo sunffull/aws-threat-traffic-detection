@@ -1,10 +1,13 @@
 # 3.7 관리형 탐지. 엔진은 AWS, 활성화 범위·권한·연결은 프로젝트가 구성.
 # 제15조①1 관련 구현. 실제 법률 준수 판정은 이 코드만으로 하지 않음.
+data "aws_partition" "current" {}
+
 data "aws_caller_identity" "detection_account" {
   count = var.enable_guardduty || var.enable_securityhub || var.enable_macie ? 1 : 0
 }
 
 resource "aws_guardduty_detector" "threat_detection" {
+  #checkov:skip=CKV2_AWS_3:WBS 4.6 시연 당일에만 GuardDuty 탐지기를 생성하며 생성 시 활성화합니다.
   count  = var.enable_guardduty ? 1 : 0
   enable = true
   tags   = { Name = "${var.project_name}-guardduty" }
@@ -37,8 +40,8 @@ resource "aws_securityhub_account" "security_posture" {
 
 resource "aws_securityhub_standards_subscription" "security_standards" {
   for_each = var.enable_securityhub ? {
-    foundational_security_best_practices = "arn:aws:securityhub:${var.aws_region}::standards/aws-foundational-security-best-practices/v/1.0.0"
-    cis_aws_foundations                  = "arn:aws:securityhub:${var.aws_region}::standards/cis-aws-foundations-benchmark/v/5.0.0"
+    foundational_security_best_practices = "arn:${data.aws_partition.current.partition}:securityhub:${var.aws_region}::standards/aws-foundational-security-best-practices/v/1.0.0"
+    cis_aws_foundations                  = "arn:${data.aws_partition.current.partition}:securityhub:${var.aws_region}::standards/cis-aws-foundations-benchmark/v/5.0.0"
   } : {}
   standards_arn = each.value
   depends_on    = [aws_securityhub_account.security_posture]

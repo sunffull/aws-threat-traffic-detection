@@ -44,7 +44,7 @@ resource "aws_cloudwatch_log_metric_filter" "security" {
   for_each = merge(local.request_metrics, local.scenario_metrics)
 
   name           = each.value.name
-  log_group_name = aws_cloudwatch_log_group.logs[each.value.log_group].name
+  log_group_name = var.log_groups[each.value.log_group].name
   pattern        = each.value.pattern
 
   metric_transformation {

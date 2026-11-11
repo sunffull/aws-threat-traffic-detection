@@ -6,10 +6,13 @@ locals {
   account_id = data.aws_caller_identity.current.account_id
   partition  = data.aws_partition.current.partition
 
-  cloudtrail_arn = "arn:${local.partition}:cloudtrail:${var.aws_region}:${local.account_id}:trail/${var.cloudtrail_name}"
+  cloudtrail_arn = "arn:${local.partition}:cloudtrail:${var.aws_region}:${local.account_id}:trail/${var.project_name}-cloudtrail"
 
-  key_administrator_arns = [for name in var.key_administrator_iam_user_names : "arn:${local.partition}:iam::${local.account_id}:user/${name}"]
-  key_user_arns          = [for name in var.key_user_iam_user_names : "arn:${local.partition}:iam::${local.account_id}:user/${name}"]
+  key_administrator_iam_user_names = ["hckim", "smdo"]
+  key_user_iam_user_names          = ["hckim", "smdo"]
+
+  key_administrator_arns = [for name in local.key_administrator_iam_user_names : "arn:${local.partition}:iam::${local.account_id}:user/${name}"]
+  key_user_arns          = [for name in local.key_user_iam_user_names : "arn:${local.partition}:iam::${local.account_id}:user/${name}"]
 
   key_administration_actions = [
     "kms:Create*",
@@ -50,8 +53,8 @@ locals {
 resource "aws_kms_key" "customer_managed" {
   description             = "${var.project_name} S등급 데이터(로그·EBS) 암호화용 고객 관리형 키"
   enable_key_rotation     = true
-  rotation_period_in_days = var.key_rotation_period_in_days
-  deletion_window_in_days = var.key_deletion_window_in_days
+  rotation_period_in_days = 365
+  deletion_window_in_days = 7
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -172,12 +175,4 @@ resource "aws_kms_key" "customer_managed" {
 resource "aws_kms_alias" "customer_managed" {
   name          = "alias/${var.project_name}-customer-managed"
   target_key_id = aws_kms_key.customer_managed.key_id
-}
-
-resource "aws_ebs_encryption_by_default" "ebs" {
-  enabled = true
-}
-
-resource "aws_ebs_default_kms_key" "ebs" {
-  key_arn = aws_kms_key.customer_managed.arn
 }

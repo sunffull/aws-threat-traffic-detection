@@ -49,7 +49,7 @@ module "detection" {
   notification_lambda_arn   = var.enable_security_notifications ? aws_lambda_function.security_notifications[0].arn : var.notification_lambda_arn
   config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
   config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
-  config_log_kms_key_arn    = module.encryption.customer_managed_key.arn
+  config_log_kms_key_arn    = aws_kms_key.customer_managed.arn
   enable_macie_job          = var.enable_macie_job
   macie_source_bucket_name  = var.macie_source_bucket_name
   macie_source_prefix       = var.macie_source_prefix
@@ -62,7 +62,7 @@ module "logging" {
 
   project_name = var.project_name
   aws_region   = var.aws_region
-  monitoring   = var.logging_monitoring
+  kms_key_arn  = aws_kms_key.customer_managed.arn
 
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id
@@ -71,13 +71,13 @@ module "logging" {
   }
 }
 
-module "encryption" {
-  source = "./modules/encryption"
+module "security_monitoring" {
+  source = "./modules/security_monitoring"
 
-  project_name    = var.project_name
-  aws_region      = var.aws_region
-  cloudtrail_name = "${var.project_name}-cloudtrail"
+  project_name = var.project_name
+  aws_region   = var.aws_region
+  kms_key_arn  = aws_kms_key.customer_managed.arn
 
-  key_administrator_iam_user_names = ["hckim", "smdo"]
-  key_user_iam_user_names          = ["hckim", "smdo"]
+  log_groups = module.logging.log_groups
+  monitoring = var.logging_monitoring
 }

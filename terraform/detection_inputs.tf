@@ -1,24 +1,3 @@
-variable "config_log_bucket_name" {
-  description = "기존 Config 저장 버킷 이름. s3:// 접두사 없이 입력"
-  type        = string
-  nullable    = false
-  default     = ""
-}
-
-variable "config_log_prefix" {
-  description = "Config 전용 저장 경로"
-  type        = string
-  nullable    = false
-  default     = "config"
-}
-
-variable "config_log_kms_key_arn" {
-  description = "Config 저장용 고객 관리형 KMS 키 ARN"
-  type        = string
-  nullable    = false
-  default     = ""
-}
-
 variable "enable_macie_job" {
   description = "합성 데이터 1회 검사 작업 생성 여부. 파일 업로드 후에만 true"
   type        = bool
