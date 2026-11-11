@@ -26,8 +26,3 @@ output "web_server_alb_dns_name" {
   description = "웹 서버 ALB의 DNS"
   value       = aws_lb.web_server_alb.dns_name
 }
-
-output "web_server_alb_arn" {
-  description = "WAF Web ACL을 연결할 웹 서버 ALB ARN"
-  value       = aws_lb.web_server_alb.arn
-}
