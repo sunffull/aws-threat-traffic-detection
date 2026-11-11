@@ -27,3 +27,8 @@ variable "inspection_transit_subnet_ids" {
   description = "TGW 연결 검사망 서브넷 ID 목록"
   type        = list(string)
 }
+
+variable "vpn_client_cidr_block" {
+  description = "검사 후 DMZ로 반환할 VPN 사용자 대역 CIDR"
+  type        = string
+}
