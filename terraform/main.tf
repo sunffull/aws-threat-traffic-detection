@@ -40,21 +40,15 @@ module "transit_gateway" {
 module "detection" {
   source = "./modules/detection"
 
-  project_name              = var.project_name
-  aws_region                = var.aws_region
-  enable_guardduty          = var.enable_guardduty
-  enable_access_analyzer    = var.enable_access_analyzer
-  enable_securityhub        = var.enable_securityhub
-  enable_macie              = var.enable_macie
-  notification_lambda_arn   = var.notification_lambda_arn
-  config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
-  config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
-  config_log_kms_key_arn    = aws_kms_key.customer_managed.arn
-  enable_macie_job          = var.enable_macie_job
-  macie_source_bucket_name  = var.macie_source_bucket_name
-  macie_source_prefix       = var.macie_source_prefix
-  macie_results_bucket_name = var.macie_results_bucket_name
-  macie_results_kms_key_arn = var.macie_results_kms_key_arn
+  project_name            = var.project_name
+  aws_region              = var.aws_region
+  enable_guardduty        = var.enable_guardduty
+  enable_access_analyzer  = var.enable_access_analyzer
+  enable_securityhub      = var.enable_securityhub
+  notification_lambda_arn = var.notification_lambda_arn
+  config_log_bucket_name  = module.logging.config_delivery_destination.s3_bucket_name
+  config_log_prefix       = module.logging.config_delivery_destination.s3_key_prefix
+  config_log_kms_key_arn  = aws_kms_key.customer_managed.arn
 }
 
 module "logging" {

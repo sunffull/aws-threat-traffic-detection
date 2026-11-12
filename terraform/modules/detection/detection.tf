@@ -3,7 +3,7 @@
 data "aws_partition" "current" {}
 
 data "aws_caller_identity" "detection_account" {
-  count = var.enable_guardduty || var.enable_securityhub || var.enable_macie ? 1 : 0
+  count = var.enable_guardduty || var.enable_securityhub ? 1 : 0
 }
 
 resource "aws_guardduty_detector" "threat_detection" {

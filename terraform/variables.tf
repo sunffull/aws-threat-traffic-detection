@@ -47,11 +47,6 @@ variable "notification_lambda_arn" {
   nullable    = false
 }
 
-variable "enable_macie" {
-  description = "Macie 활성화 여부"
-  type        = bool
-  default     = false
-}
 
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
