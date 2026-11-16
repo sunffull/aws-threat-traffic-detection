@@ -37,3 +37,12 @@ variable "logging_monitoring" {
     error_message = "차단 알람 임계값은 0보다 커야 합니다."
   }
 }
+
+# 승인 객체는 데이터 담당 작업과 연결한다.
+# 아직 지정되지 않았다면 엔드포인트 정책이 S3 접근을 모두 거부한다.
+variable "s3_read_object_arns" {
+  description = "내부망에서 읽도록 승인된 S3 객체 또는 경로의 ARN 목록"
+  type        = list(string)
+  default     = []
+  nullable    = false
+}

@@ -75,3 +75,14 @@ module "security_monitoring" {
   log_groups = module.logging.log_groups
   monitoring = var.logging_monitoring
 }
+
+module "vpc_endpoints" {
+  source = "./modules/vpc_endpoints"
+
+  project_name = var.project_name
+  aws_region   = var.aws_region
+
+  vpc_id              = module.internal_network.vpc_id
+  route_table_ids     = module.internal_network.private_route_table_ids
+  s3_read_object_arns = var.s3_read_object_arns
+}
