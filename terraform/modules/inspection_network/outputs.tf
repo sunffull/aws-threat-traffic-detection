@@ -8,18 +8,25 @@ output "transit_subnet_ids" {
   value       = [aws_subnet.transit.id]
 }
 
-# 방화벽 모듈이 기존 검사망의 리소스를 재사용하도록 전달한다.
-output "firewall_subnet_id" {
-  description = "Network Firewall 전용 서브넷 ID"
-  value       = aws_subnet.firewall.id
+output "firewall" {
+  description = "검사망 Network Firewall과 엔드포인트 정보"
+  value = {
+    arn         = aws_networkfirewall_firewall.main.arn
+    id          = aws_networkfirewall_firewall.main.id
+    endpoint_id = local.firewall_endpoint_id
+  }
 }
 
-output "firewall_availability_zone" {
-  description = "Network Firewall 전용 서브넷의 가용 영역"
-  value       = aws_subnet.firewall.availability_zone
-}
-
-output "transit_route_table_id" {
-  description = "Network Firewall 방향 기본 경로를 추가할 TGW 라우팅 테이블 ID"
-  value       = aws_route_table.transit.id
+output "rule_groups" {
+  description = "4.1 담당자가 참조할 검사망 규칙 그룹 정보"
+  value = {
+    base = {
+      arn      = aws_networkfirewall_rule_group.base.arn
+      capacity = aws_networkfirewall_rule_group.base.capacity
+    }
+    detection = {
+      arn      = aws_networkfirewall_rule_group.detection.arn
+      capacity = aws_networkfirewall_rule_group.detection.capacity
+    }
+  }
 }

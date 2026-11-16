@@ -14,7 +14,7 @@ locals {
     INTERNET_NET = [
       "!${var.dmz_vpc_cidr_block}",
       "!${var.internal_vpc_cidr_block}",
-      "!${var.inspection_vpc_cidr_block}",
+      "!${aws_vpc.inspection.cidr_block}",
       "!${var.vpn_client_cidr_block}",
     ]
   }
@@ -132,12 +132,12 @@ resource "aws_networkfirewall_firewall" "main" {
     type   = "CUSTOMER_KMS"
   }
   name                = "${var.project_name}-network-firewall"
-  vpc_id              = var.vpc_id
+  vpc_id              = aws_vpc.inspection.id
   firewall_policy_arn = aws_networkfirewall_firewall_policy.main.arn
 
   # 기존 2a 전용 서브넷에 배치한다. 엔드포인트는 AWS가 생성한다.
   subnet_mapping {
-    subnet_id = var.firewall_subnet_id
+    subnet_id = aws_subnet.firewall.id
   }
 
   delete_protection                 = true
@@ -152,6 +152,6 @@ locals {
   firewall_endpoint_id = one([
     for state in aws_networkfirewall_firewall.main.firewall_status[0].sync_states :
     state.attachment[0].endpoint_id
-    if state.availability_zone == var.firewall_availability_zone
+    if state.availability_zone == aws_subnet.firewall.availability_zone
   ])
 }

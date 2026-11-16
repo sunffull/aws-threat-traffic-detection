@@ -41,3 +41,9 @@ resource "aws_route" "transit_to_nat_gateway" {
   destination_cidr_block = "0.0.0.0/0"
   nat_gateway_id         = aws_nat_gateway.dmz.id
 }
+
+resource "aws_route" "transit_to_vpn_server" {
+  route_table_id         = aws_route_table.transit.id
+  destination_cidr_block = var.vpn_client_cidr_block
+  network_interface_id   = aws_instance.vpn_server.primary_network_interface_id
+}
