@@ -22,6 +22,22 @@ variable "scenario7_route" {
   default     = false
 }
 
+variable "logging_monitoring" {
+  description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
+  type = object({
+    waf_rule_ids                   = optional(map(string), {})
+    network_firewall_signature_ids = optional(map(number), {})
+    blocked_events_threshold       = optional(number, 5)
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = var.logging_monitoring.blocked_events_threshold > 0
+    error_message = "차단 알람 임계값은 0보다 커야 합니다."
+  }
+}
+
 # 승인 객체는 데이터 담당 작업과 연결한다.
 # 아직 지정되지 않았다면 엔드포인트 정책이 S3 접근을 모두 거부한다.
 variable "s3_read_object_arns" {
