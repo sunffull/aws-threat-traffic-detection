@@ -120,6 +120,8 @@ resource "aws_networkfirewall_firewall_policy" "main" {
 }
 
 resource "aws_networkfirewall_firewall" "main" {
+  #checkov:skip=CKV2_AWS_63: 로그 전송은 logging 모듈에서 동일 방화벽 ARN으로 관리하며 Checkov가 모듈 간 연결을 추적하지 못함
+
   encryption_configuration {
     key_id = var.kms_key_arn
     type   = "CUSTOMER_KMS"

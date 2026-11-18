@@ -48,9 +48,9 @@ resource "aws_s3_bucket" "server_access" {
 }
 
 resource "aws_s3_bucket_public_access_block" "logs" {
-  for_each = local.log_bucket_ids
+  for_each = toset(["cloudtrail", "server_access"])
 
-  bucket                  = each.value
+  bucket                  = local.log_bucket_ids[each.key]
   block_public_acls       = true
   ignore_public_acls      = true
   block_public_policy     = true
@@ -58,9 +58,9 @@ resource "aws_s3_bucket_public_access_block" "logs" {
 }
 
 resource "aws_s3_bucket_versioning" "logs" {
-  for_each = local.log_bucket_ids
+  for_each = toset(["cloudtrail", "server_access"])
 
-  bucket = each.value
+  bucket = local.log_bucket_ids[each.key]
 
   versioning_configuration {
     status = "Enabled"
