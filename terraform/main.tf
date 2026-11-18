@@ -66,7 +66,7 @@ module "logging" {
   aws_region   = var.aws_region
   kms_key_arn  = aws_kms_key.customer_managed.arn
 
-  network_firewall_arn = module.inspection_network.firewall.arn
+  network_firewall_arn = module.inspection_network.network_firewall_arn
 
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id

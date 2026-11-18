@@ -8,13 +8,9 @@ output "transit_subnet_ids" {
   value       = [aws_subnet.transit.id]
 }
 
-output "firewall" {
-  description = "검사망 Network Firewall과 엔드포인트 정보"
-  value = {
-    arn         = aws_networkfirewall_firewall.main.arn
-    id          = aws_networkfirewall_firewall.main.id
-    endpoint_id = local.firewall_endpoint_id
-  }
+output "network_firewall_arn" {
+  description = "검사망 Network Firewall ARN"
+  value       = aws_networkfirewall_firewall.main.arn
 }
 
 output "rule_groups" {
