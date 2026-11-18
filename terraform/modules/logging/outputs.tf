@@ -15,7 +15,6 @@ output "log_groups" {
     }
   }
 
-  # 로그 그룹과 방화벽 전달 권한이 모두 준비된 뒤 목적지를 전달한다.
   depends_on = [aws_cloudwatch_log_resource_policy.firewall_log_delivery]
 }
 

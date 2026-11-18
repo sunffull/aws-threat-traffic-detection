@@ -18,7 +18,7 @@ output "firewall" {
 }
 
 output "rule_groups" {
-  description = "4.1 담당자가 참조할 검사망 규칙 그룹 정보"
+  description = "Network Firewall 규칙 그룹 ARN 및 예약 용량"
   value = {
     base = {
       arn      = aws_networkfirewall_rule_group.base.arn

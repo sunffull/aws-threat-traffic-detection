@@ -23,3 +23,9 @@ variable "vpc_ids" {
   description = "Flow Logs를 활성화할 VPC의 이름별 ID"
   type        = map(string)
 }
+
+variable "network_firewall_arn" {
+  description = "ALERT 및 FLOW 로그 수집 대상 Network Firewall ARN"
+  type        = string
+  nullable    = false
+}

@@ -9,7 +9,7 @@ variable "transit_gateway_id" {
 }
 
 variable "project_name" {
-  description = "검사망 방화벽 리소스 이름과 태그에 사용할 프로젝트 이름"
+  description = "검사망 리소스 이름에 사용할 프로젝트 식별자"
   type        = string
 }
 
@@ -31,30 +31,13 @@ variable "install_mode" {
 }
 
 variable "enable_detection_rules" {
-  description = "탐지·차단 그룹을 정책에 연결할지 여부. 기본 통행과 기본 거부는 유지"
+  description = "탐지·차단 규칙 그룹의 방화벽 정책 연결 여부"
   type        = bool
   default     = false
 }
 
-variable "log_groups" {
-  description = "logging 모듈에서 생성한 Network Firewall ALERT·FLOW 로그 그룹 이름"
-  type = object({
-    alert_name = string
-    flow_name  = string
-  })
-  nullable = false
-
-  validation {
-    condition = (
-      length(trimspace(var.log_groups.alert_name)) > 0 &&
-      length(trimspace(var.log_groups.flow_name)) > 0
-    )
-    error_message = "ALERT·FLOW 로그 그룹 이름을 모두 전달하세요. ARN 대신 이름을 사용합니다."
-  }
-}
-
 variable "vpn_client_cidr_block" {
-  description = "DMZ 모듈이 관리하는 VPN 사용자 /16 대역. 첫 /24는 관리, 다음 /24는 공격 실습"
+  description = "VPN 클라이언트 IPv4 CIDR. 첫 번째 /24는 관리, 두 번째 /24는 보안 시험용"
   type        = string
 }
 

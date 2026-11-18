@@ -2,7 +2,6 @@ locals {
   # HOME_NET에는 VPN 사용자 대역을 포함하지 않는다.
   home_networks = [var.dmz_vpc_cidr_block, var.internal_vpc_cidr_block]
 
-  # 관리 VPN /24 계산은 PR #13의 보안 그룹과 같은 방식을 사용한다.
   rule_ip_sets = {
     HOME_NET     = local.home_networks
     VPN_NET      = [var.vpn_client_cidr_block]
@@ -20,15 +19,13 @@ locals {
   }
 }
 
-# 두 그룹 모두 생성해 4.1 담당자가 탐지 그룹의 참조 여부와 별개로 룰을 관리한다.
 resource "aws_networkfirewall_rule_group" "base" {
-  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
   encryption_configuration {
     key_id = var.kms_key_arn
     type   = "CUSTOMER_KMS"
   }
   name        = "${var.project_name}-base-pass"
-  description = "Always-on base pass rules and conditional installation rules"
+  description = "Baseline VPN access and temporary package installation traffic"
   type        = "STATEFUL"
   capacity    = 100
 
@@ -58,13 +55,12 @@ resource "aws_networkfirewall_rule_group" "base" {
 }
 
 resource "aws_networkfirewall_rule_group" "detection" {
-  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
   encryption_configuration {
     key_id = var.kms_key_arn
     type   = "CUSTOMER_KMS"
   }
   name        = "${var.project_name}-detection"
-  description = "Initial detection rules to be refined in WBS 4.1"
+  description = "VPN activity monitoring and internal internet egress controls"
   type        = "STATEFUL"
   capacity    = 100
 
@@ -92,7 +88,6 @@ resource "aws_networkfirewall_rule_group" "detection" {
 }
 
 resource "aws_networkfirewall_firewall_policy" "main" {
-  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
   encryption_configuration {
     key_id = var.kms_key_arn
     type   = "CUSTOMER_KMS"
@@ -100,7 +95,6 @@ resource "aws_networkfirewall_firewall_policy" "main" {
   name = "${var.project_name}-firewall-policy"
 
   firewall_policy {
-    # 별도의 stateless 규칙 없이 모든 패킷을 stateful 엔진으로 전달한다.
     stateless_default_actions          = ["aws:forward_to_sfe"]
     stateless_fragment_default_actions = ["aws:forward_to_sfe"]
     stateful_default_actions           = ["aws:drop_strict", "aws:alert_strict"]
@@ -126,7 +120,6 @@ resource "aws_networkfirewall_firewall_policy" "main" {
 }
 
 resource "aws_networkfirewall_firewall" "main" {
-  # 고객 관리형 KMS 키로 방화벽 리소스의 저장 데이터를 암호화한다.
   encryption_configuration {
     key_id = var.kms_key_arn
     type   = "CUSTOMER_KMS"
@@ -135,7 +128,6 @@ resource "aws_networkfirewall_firewall" "main" {
   vpc_id              = aws_vpc.inspection.id
   firewall_policy_arn = aws_networkfirewall_firewall_policy.main.arn
 
-  # 기존 2a 전용 서브넷에 배치한다. 엔드포인트는 AWS가 생성한다.
   subnet_mapping {
     subnet_id = aws_subnet.firewall.id
   }
