@@ -27,12 +27,11 @@ output "web_server_alb_dns_name" {
   value       = aws_lb.web_server_alb.dns_name
 }
 
-# 엔드포인트 모듈이 기존 Private 라우팅 테이블을 재사용하도록 ID를 전달한다.
-output "private_route_table_ids" {
-  description = "S3 엔드포인트를 연결할 내부망 Private 라우팅 테이블 ID"
+output "s3_endpoint" {
+  description = "내부망 S3 Gateway 엔드포인트 ID 및 관리형 접두사 목록 ID"
 
-  value = [
-    aws_route_table.private_2a.id,
-    aws_route_table.private_2c.id,
-  ]
+  value = {
+    id             = aws_vpc_endpoint.s3.id
+    prefix_list_id = aws_vpc_endpoint.s3.prefix_list_id
+  }
 }
