@@ -2,11 +2,6 @@ locals {
   # 계정·리전별 배포 시 S3 버킷 이름 충돌 가능성 감소
   bucket_name_prefix = "${var.project_name}-${local.account_id}-${var.aws_region}"
 
-  log_bucket_ids = {
-    cloudtrail    = aws_s3_bucket.cloudtrail.id
-    server_access = aws_s3_bucket.server_access.id
-  }
-
   server_access_log_prefix = "cloudtrail-bucket/"
 
   cloudtrail_name   = "${var.project_name}-cloudtrail"
@@ -47,20 +42,32 @@ resource "aws_s3_bucket" "server_access" {
   bucket = "${local.bucket_name_prefix}-s3-access-logs"
 }
 
-resource "aws_s3_bucket_public_access_block" "logs" {
-  for_each = toset(["cloudtrail", "server_access"])
-
-  bucket                  = local.log_bucket_ids[each.key]
+resource "aws_s3_bucket_public_access_block" "cloudtrail" {
+  bucket                  = aws_s3_bucket.cloudtrail.id
   block_public_acls       = true
   ignore_public_acls      = true
   block_public_policy     = true
   restrict_public_buckets = true
 }
 
-resource "aws_s3_bucket_versioning" "logs" {
-  for_each = toset(["cloudtrail", "server_access"])
+resource "aws_s3_bucket_public_access_block" "server_access" {
+  bucket                  = aws_s3_bucket.server_access.id
+  block_public_acls       = true
+  ignore_public_acls      = true
+  block_public_policy     = true
+  restrict_public_buckets = true
+}
 
-  bucket = local.log_bucket_ids[each.key]
+resource "aws_s3_bucket_versioning" "cloudtrail" {
+  bucket = aws_s3_bucket.cloudtrail.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_versioning" "server_access" {
+  bucket = aws_s3_bucket.server_access.id
 
   versioning_configuration {
     status = "Enabled"
