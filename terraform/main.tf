@@ -28,6 +28,9 @@ module "internal_network" {
   web_server_ssh_public_key = file("${path.root}/keys/cnb-web-server.pub")
   waf_log_group_arn         = module.logging.log_groups["web_application_firewall"].arn
 
+  enable_web_acl_association = var.enable_web_acl_association
+  waf_rule_action_mode       = var.waf_rule_action_mode
+
   # TODO(4.5): 시나리오 5의 승인 버킷·객체 확정 후 해당 객체 ARN을 입력한다.
   s3_read_object_arns = var.s3_read_object_arns
 }

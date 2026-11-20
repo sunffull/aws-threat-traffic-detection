@@ -22,6 +22,18 @@ variable "scenario7_route" {
   default     = false
 }
 
+variable "enable_web_acl_association" {
+  description = "Web ACL을 내부 ALB에 연결할지 여부. 시나리오3 적용 전(Before)은 false, 시연일 tfvars에서 true"
+  type        = bool
+  default     = false
+}
+
+variable "waf_rule_action_mode" {
+  description = "Core rule set·SQL database·로그인 속도 제한 룰의 처리 방식. COUNT로 정상 요청 오탐을 먼저 보고 BLOCK으로 전환. Known bad inputs는 항상 차단"
+  type        = string
+  default     = "BLOCK"
+}
+
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
   type = object({

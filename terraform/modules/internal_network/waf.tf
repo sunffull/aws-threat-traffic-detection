@@ -179,6 +179,8 @@ resource "aws_wafv2_web_acl" "web_acl" {
 }
 
 resource "aws_wafv2_web_acl_association" "load_balancer" {
+  count = var.enable_web_acl_association ? 1 : 0
+
   resource_arn = aws_lb.web_server_alb.arn
   web_acl_arn  = aws_wafv2_web_acl.web_acl.arn
 }

@@ -81,6 +81,12 @@ variable "waf_login_rate_limit" {
   }
 }
 
+variable "enable_web_acl_association" {
+  description = "Web ACL을 내부 ALB에 연결할지 여부. 시나리오3 적용 전(Before)은 false, 적용 후는 true"
+  type        = bool
+  default     = false
+}
+
 variable "waf_rule_action_mode" {
   description = "Core rule set·SQL database·로그인 속도 제한 룰의 처리 방식. COUNT는 차단하지 않고 로그에만 남기는 시험 모드, BLOCK은 차단. Known bad inputs는 항상 차단"
   type        = string
