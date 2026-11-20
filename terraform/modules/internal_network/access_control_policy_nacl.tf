@@ -29,6 +29,22 @@ locals {
         cidr_block  = aws_subnet.private_2c.cidr_block
         enabled     = true
       }
+      IA11 = {
+        rule_number = 130
+        protocol    = "tcp"
+        from_port   = 443
+        to_port     = 443
+        cidr_block  = var.vpn_client_cidr_block
+        enabled     = true
+      }
+      IA12 = {
+        rule_number = 140
+        protocol    = "tcp"
+        from_port   = 443
+        to_port     = 443
+        cidr_block  = aws_subnet.private_2c.cidr_block
+        enabled     = true
+      }
       IA10 = {
         rule_number = 800
         protocol    = "tcp"
@@ -114,6 +130,14 @@ locals {
       cidr_block  = aws_subnet.private_2a.cidr_block
       enabled     = true
     }
+    IC05 = {
+      rule_number = 120
+      protocol    = "tcp"
+      from_port   = 443
+      to_port     = 443
+      cidr_block  = var.vpn_client_cidr_block
+      enabled     = true
+    }
   }
 
   private_2c_egress_rules = {
@@ -131,6 +155,14 @@ locals {
       from_port   = 1024
       to_port     = 65535
       cidr_block  = var.vpn_client_cidr_block
+      enabled     = true
+    }
+    IC06 = {
+      rule_number = 120
+      protocol    = "tcp"
+      from_port   = 443
+      to_port     = 443
+      cidr_block  = aws_subnet.private_2a.cidr_block
       enabled     = true
     }
   }
