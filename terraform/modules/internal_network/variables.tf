@@ -98,6 +98,16 @@ variable "waf_rule_action_mode" {
   }
 }
 
+variable "waf_false_positive_rule_overrides" {
+  description = "오탐으로 확인되어 Count로 바꿀 관리형 하위 룰 이름 목록. 이름이 틀리면 AWS WAF가 오류 없이 무시함"
+  type = object({
+    common_rule_set = optional(list(string), [])
+    sql_database    = optional(list(string), [])
+  })
+  default  = {}
+  nullable = false
+}
+
 variable "waf_managed_rule_group_versions" {
   description = "관리형 룰 그룹의 고정 버전. AWS 기본 버전이 바뀌어도 시험 결과가 달라지지 않도록 고정"
   type = object({

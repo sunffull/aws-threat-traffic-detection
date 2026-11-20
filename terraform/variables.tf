@@ -34,6 +34,16 @@ variable "waf_rule_action_mode" {
   default     = "BLOCK"
 }
 
+variable "waf_false_positive_rule_overrides" {
+  description = "오탐으로 확인되어 Count로 바꿀 관리형 하위 룰 이름 목록. 예행 결과는 PR로 기본값에 반영"
+  type = object({
+    common_rule_set = optional(list(string), [])
+    sql_database    = optional(list(string), [])
+  })
+  default  = {}
+  nullable = false
+}
+
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
   type = object({

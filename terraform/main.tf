@@ -31,6 +31,8 @@ module "internal_network" {
   enable_web_acl_association = var.enable_web_acl_association
   waf_rule_action_mode       = var.waf_rule_action_mode
 
+  waf_false_positive_rule_overrides = var.waf_false_positive_rule_overrides
+
   # TODO(4.5): 시나리오 5의 승인 버킷·객체 확정 후 해당 객체 ARN을 입력한다.
   s3_read_object_arns = var.s3_read_object_arns
 }
