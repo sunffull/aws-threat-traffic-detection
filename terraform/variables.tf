@@ -51,7 +51,14 @@ variable "logging_monitoring" {
     network_firewall_signature_ids = optional(map(number), {})
     blocked_events_threshold       = optional(number, 5)
   })
-  default  = {}
+  default = {
+    waf_rule_ids = {
+      common_rule_set  = "AWSManagedRulesCommonRuleSet"
+      sql_database     = "AWSManagedRulesSQLiRuleSet"
+      known_bad_inputs = "AWSManagedRulesKnownBadInputsRuleSet"
+      login_rate_limit = "login-rate-limit"
+    }
+  }
   nullable = false
 
   validation {
