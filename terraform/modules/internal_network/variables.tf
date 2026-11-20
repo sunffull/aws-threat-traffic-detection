@@ -1,6 +1,21 @@
 variable "project_name" {
-  description = "내부망 Web ACL 이름에 사용할 프로젝트 이름"
+  description = "내부망 리소스 이름에 사용할 프로젝트 식별자"
   type        = string
+}
+
+variable "s3_read_object_arns" {
+  description = "S3 엔드포인트에서 GetObject를 허용할 객체 ARN 목록. 빈 목록은 전체 거부"
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = alltrue([
+      for object_arn in var.s3_read_object_arns :
+      can(regex("^arn:[a-z0-9-]+:s3:::[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/.+$", object_arn))
+    ])
+    error_message = "버킷 이름에 와일드카드가 없는 S3 객체 또는 객체 경로 ARN을 지정해야 합니다."
+  }
 }
 
 variable "aws_region" {

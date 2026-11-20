@@ -27,6 +27,9 @@ module "internal_network" {
   kms_key_arn               = aws_kms_key.customer_managed.arn
   web_server_ssh_public_key = file("${path.root}/keys/cnb-web-server.pub")
   waf_log_group_arn         = module.logging.log_groups["web_application_firewall"].arn
+
+  # TODO(4.5): 시나리오 5의 승인 버킷·객체 확정 후 해당 객체 ARN을 입력한다.
+  s3_read_object_arns = var.s3_read_object_arns
 }
 
 module "inspection_network" {
@@ -74,15 +77,4 @@ module "security_monitoring" {
 
   log_groups = module.logging.log_groups
   monitoring = var.logging_monitoring
-}
-
-module "vpc_endpoints" {
-  source = "./modules/vpc_endpoints"
-
-  project_name = var.project_name
-  aws_region   = var.aws_region
-
-  vpc_id              = module.internal_network.vpc_id
-  route_table_ids     = module.internal_network.private_route_table_ids
-  s3_read_object_arns = var.s3_read_object_arns
 }
