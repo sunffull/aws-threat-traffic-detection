@@ -40,6 +40,20 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
   }
 }
 
+resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_https" {
+  security_group_id = aws_security_group.web_server.id
+  description       = "HTTPS from ALB"
+
+  referenced_security_group_id = aws_security_group.web_server_alb.id
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+
+  tags = {
+    Name = "internal-web-server-sg-ingress-https"
+  }
+}
+
 resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_ssh" {
   security_group_id = aws_security_group.web_server.id
   description       = "SSH from management VPN clients"
@@ -113,6 +127,20 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_http" 
   }
 }
 
+resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_https" {
+  security_group_id = aws_security_group.web_server_alb.id
+  description       = "HTTPS from VPN clients"
+
+  cidr_ipv4   = var.vpn_client_cidr_block
+  ip_protocol = "tcp"
+  from_port   = 443
+  to_port     = 443
+
+  tags = {
+    Name = "internal-web-server-alb-sg-ingress-https"
+  }
+}
+
 resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_http" {
   security_group_id = aws_security_group.web_server_alb.id
   description       = "HTTP to web server"
@@ -124,5 +152,19 @@ resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_http" {
 
   tags = {
     Name = "internal-web-server-alb-sg-egress-http"
+  }
+}
+
+resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_https" {
+  security_group_id = aws_security_group.web_server_alb.id
+  description       = "HTTPS to web server"
+
+  referenced_security_group_id = aws_security_group.web_server.id
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+
+  tags = {
+    Name = "internal-web-server-alb-sg-egress-https"
   }
 }
