@@ -35,9 +35,17 @@ module "internal_network" {
 module "inspection_network" {
   source = "./modules/inspection_network"
 
-  aws_region = var.aws_region
+  project_name = var.project_name
+  aws_region   = var.aws_region
+  kms_key_arn  = aws_kms_key.customer_managed.arn
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
+  install_mode       = var.install_mode
+
+  vpn_client_cidr_block        = module.demilitarized_zone.vpn_client_cidr_block
+  internal_vpc_cidr_block      = module.internal_network.vpc_cidr_block
+  web_server_subnet_cidr_block = module.internal_network.web_server_subnet_cidr_block
+  enable_detection_rules       = var.enable_firewall_detection_rules
 }
 
 module "transit_gateway" {
@@ -60,6 +68,8 @@ module "logging" {
   project_name = var.project_name
   aws_region   = var.aws_region
   kms_key_arn  = aws_kms_key.customer_managed.arn
+
+  network_firewall_arn = module.inspection_network.network_firewall_arn
 
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id

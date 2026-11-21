@@ -44,3 +44,9 @@ variable "s3_read_object_arns" {
   default     = []
   nullable    = false
 }
+
+variable "enable_firewall_detection_rules" {
+  description = "검사망 Network Firewall 탐지·차단 그룹의 정책 연결 여부"
+  type        = bool
+  default     = false
+}
