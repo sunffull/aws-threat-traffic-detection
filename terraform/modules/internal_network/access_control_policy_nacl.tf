@@ -21,14 +21,6 @@ locals {
         cidr_block  = cidrsubnet(var.vpn_client_cidr_block, 8, 0)
         enabled     = true
       }
-      IA03 = {
-        rule_number = 120
-        protocol    = "tcp"
-        from_port   = 80
-        to_port     = 80
-        cidr_block  = aws_subnet.private_2c.cidr_block
-        enabled     = true
-      }
       IA11 = {
         rule_number = 130
         protocol    = "tcp"
@@ -141,14 +133,6 @@ locals {
   }
 
   private_2c_egress_rules = {
-    IC03 = {
-      rule_number = 100
-      protocol    = "tcp"
-      from_port   = 80
-      to_port     = 80
-      cidr_block  = aws_subnet.private_2a.cidr_block
-      enabled     = true
-    }
     IC04 = {
       rule_number = 110
       protocol    = "tcp"
