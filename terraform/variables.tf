@@ -22,6 +22,32 @@ variable "scenario7_route" {
   default     = false
 }
 
+variable "enable_guardduty" {
+  description = "GuardDuty 활성화 여부"
+  type        = bool
+  default     = false
+}
+
+variable "enable_access_analyzer" {
+  description = "외부 접근 분석기 생성 여부"
+  type        = bool
+  default     = false
+}
+
+variable "enable_securityhub" {
+  description = "Security Hub CSPM 활성화 여부"
+  type        = bool
+  default     = false
+}
+
+variable "notification_lambda_arn" {
+  description = "알림용 Lambda 함수 ARN"
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
   type = object({

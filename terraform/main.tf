@@ -61,6 +61,19 @@ module "transit_gateway" {
   inspection_vpc_id             = module.inspection_network.vpc_id
   inspection_transit_subnet_ids = module.inspection_network.transit_subnet_ids
 }
+module "detection" {
+  source = "./modules/detection"
+
+  project_name            = var.project_name
+  aws_region              = var.aws_region
+  enable_guardduty        = var.enable_guardduty       # TODO: 가드듀티 활성화 - true
+  enable_access_analyzer  = var.enable_access_analyzer # TODO: IAM Access Analyzer 활성화 - true
+  enable_securityhub      = var.enable_securityhub     # TODO: AWS Config와 Security Hub CSPM 활성화 - true
+  notification_lambda_arn = var.notification_lambda_arn
+  config_log_bucket_name  = module.logging.config_delivery_destination.s3_bucket_name
+  config_log_prefix       = module.logging.config_delivery_destination.s3_key_prefix
+  config_log_kms_key_arn  = aws_kms_key.customer_managed.arn
+}
 
 module "logging" {
   source = "./modules/logging"

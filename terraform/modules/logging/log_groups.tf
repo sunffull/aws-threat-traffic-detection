@@ -1,5 +1,7 @@
-locals {
-  log_group_names = {
+resource "aws_cloudwatch_log_group" "logs" {
+  #checkov:skip=CKV_AWS_338: 시연 전용 환경으로, 시연 로그를 최종 보고서 작성 기간까지 조회할 수 있도록 30일 보존
+
+  for_each = {
     cloudtrail             = "/${var.project_name}/cloudtrail"
     network_firewall_alert = "/${var.project_name}/nfw-alert"
     network_firewall_flow  = "/${var.project_name}/nfw-flow"
@@ -8,12 +10,6 @@ locals {
     vpc_flow                 = "/${var.project_name}/vpc-flow"
     vpn                      = "/${var.project_name}/vpn"
   }
-}
-
-resource "aws_cloudwatch_log_group" "logs" {
-  #checkov:skip=CKV_AWS_338: 시연 전용 환경으로, 시연 로그를 최종 보고서 작성 기간까지 조회할 수 있도록 30일 보존
-
-  for_each = local.log_group_names
 
   name = each.value
 
