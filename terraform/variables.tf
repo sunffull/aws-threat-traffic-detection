@@ -23,9 +23,9 @@ variable "scenario7_route" {
 }
 
 variable "enable_web_acl_association" {
-  description = "Web ACL을 내부 ALB에 연결할지 여부. 시나리오3 적용 전(Before)은 false, 시연일 tfvars에서 true"
+  description = "Web ACL을 내부 ALB에 연결할지 여부. 기본은 연결, 시나리오3 적용 전(Before) 화면 확보 때만 false"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "waf_rule_action_mode" {
