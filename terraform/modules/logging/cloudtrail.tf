@@ -27,6 +27,7 @@ resource "aws_iam_role_policy" "cloudtrail_logs" {
 
 resource "aws_cloudtrail" "audit" {
   #checkov:skip=CKV_AWS_252: WBS 3.2에서 S3 로그 파일 전달 SNS 알림은 구현 범위에서 제외
+  #checkov:skip=CKV2_AWS_10: cloud_watch_logs_group_arn으로 CloudWatch Logs에 연결되어 있으나, Checkov 변수 렌더링이 중복 간선 판정으로 중단되어 for_each 로그 그룹 연결을 찾지 못하는 오탐
 
   name                          = local.cloudtrail_name
   s3_bucket_name                = aws_s3_bucket.cloudtrail.id
