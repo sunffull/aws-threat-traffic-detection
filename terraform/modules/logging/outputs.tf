@@ -14,6 +14,8 @@ output "log_groups" {
       arn  = log_group.arn
     }
   }
+
+  depends_on = [aws_cloudwatch_log_resource_policy.firewall_log_delivery]
 }
 
 output "config_delivery_destination" {

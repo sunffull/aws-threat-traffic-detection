@@ -1,0 +1,5 @@
+# 정책표 NF03: 검사망의 기본 통행으로 허용되지 않은 공격 VPN의 내부망 TCP 시도를 기록한다.
+# alert 자체는 허용이나 차단 동작이 아니며, 기본 DROP은 계속 유지된다.
+alert tcp $ATTACK_NET any -> $INTERNAL_NET any (msg:"CNB attacker TCP attempt"; sid:1000101; rev:1;)
+# 정책표 NF09: 프로젝트 내부 대역과 VPN을 제외한 인터넷 송신을 차단한다.
+drop ip $INTERNAL_NET any -> $INTERNET_NET any (msg:"CNB internal internet denied"; sid:1000201; rev:1;)
