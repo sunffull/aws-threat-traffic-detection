@@ -75,8 +75,3 @@ variable "config_log_kms_key_arn" {
     error_message = "CSPM과 Config 활성화 시 고객 관리형 KMS 키 ARN이 필요합니다."
   }
 }
-
-
-
-
-
