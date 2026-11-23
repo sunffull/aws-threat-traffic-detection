@@ -3,26 +3,49 @@ module "demilitarized_zone" {
 
   aws_region = var.aws_region
 
-  transit_gateway_id      = module.transit_gateway.routing_transit_gateway_id
-  internal_vpc_cidr_block = module.internal_network.vpc_cidr_block
+  transit_gateway_id           = module.transit_gateway.routing_transit_gateway_id
+  internal_vpc_cidr_block      = module.internal_network.vpc_cidr_block
+  web_server_subnet_cidr_block = module.internal_network.web_server_subnet_cidr_block
+  install_mode                 = var.install_mode
+
+  vpn_certificate_bucket_name = "" # TODO: 인증서 보관 버킷명 적용 필요함.
+  vpn_certificate_prefix      = "" # TODO: 버킷 내 인증서 경로 적용 필요함.
+  kms_key_arn                 = aws_kms_key.customer_managed.arn
 }
 
 module "internal_network" {
   source = "./modules/internal_network"
 
-  aws_region = var.aws_region
+  project_name = var.project_name
+  aws_region   = var.aws_region
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
   install_mode       = var.install_mode
   scenario7_route    = var.scenario7_route
+
+  vpn_client_cidr_block     = module.demilitarized_zone.vpn_client_cidr_block
+  kms_key_arn               = aws_kms_key.customer_managed.arn
+  web_server_ssh_public_key = file("${path.root}/keys/cnb-web-server.pub")
+  waf_log_group_arn         = module.logging.log_groups["web_application_firewall"].arn
+
+  # TODO(4.5): 시나리오 5의 승인 버킷·객체 확정 후 해당 객체 ARN을 입력한다.
+  s3_read_object_arns = var.s3_read_object_arns
 }
 
 module "inspection_network" {
   source = "./modules/inspection_network"
 
-  aws_region = var.aws_region
+  project_name = var.project_name
+  aws_region   = var.aws_region
+  kms_key_arn  = aws_kms_key.customer_managed.arn
 
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
+  install_mode       = var.install_mode
+
+  vpn_client_cidr_block        = module.demilitarized_zone.vpn_client_cidr_block
+  internal_vpc_cidr_block      = module.internal_network.vpc_cidr_block
+  web_server_subnet_cidr_block = module.internal_network.web_server_subnet_cidr_block
+  enable_detection_rules       = var.enable_firewall_detection_rules
 }
 
 module "transit_gateway" {
@@ -30,6 +53,7 @@ module "transit_gateway" {
 
   dmz_vpc_id             = module.demilitarized_zone.vpc_id
   dmz_transit_subnet_ids = module.demilitarized_zone.transit_subnet_ids
+  vpn_client_cidr_block  = module.demilitarized_zone.vpn_client_cidr_block
 
   internal_vpc_id             = module.internal_network.vpc_id
   internal_transit_subnet_ids = module.internal_network.transit_subnet_ids
@@ -40,21 +64,15 @@ module "transit_gateway" {
 module "detection" {
   source = "./modules/detection"
 
-  project_name              = var.project_name
-  aws_region                = var.aws_region
-  enable_guardduty          = var.enable_guardduty
-  enable_access_analyzer    = var.enable_access_analyzer
-  enable_securityhub        = var.enable_securityhub
-  enable_macie              = var.enable_macie
-  notification_lambda_arn   = module.alerting.lambda_arn
-  config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
-  config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
-  config_log_kms_key_arn    = aws_kms_key.customer_managed.arn
-  enable_macie_job          = var.enable_macie_job
-  macie_source_bucket_name  = var.macie_source_bucket_name
-  macie_source_prefix       = var.macie_source_prefix
-  macie_results_bucket_name = var.macie_results_bucket_name
-  macie_results_kms_key_arn = var.macie_results_kms_key_arn
+  project_name            = var.project_name
+  aws_region              = var.aws_region
+  enable_guardduty        = var.enable_guardduty       # TODO: 가드듀티 활성화 - true
+  enable_access_analyzer  = var.enable_access_analyzer # TODO: IAM Access Analyzer 활성화 - true
+  enable_securityhub      = var.enable_securityhub     # TODO: AWS Config와 Security Hub CSPM 활성화 - true
+  notification_lambda_arn = module.alerting.lambda_arn
+  config_log_bucket_name  = module.logging.config_delivery_destination.s3_bucket_name
+  config_log_prefix       = module.logging.config_delivery_destination.s3_key_prefix
+  config_log_kms_key_arn  = aws_kms_key.customer_managed.arn
 }
 
 module "logging" {
@@ -63,6 +81,8 @@ module "logging" {
   project_name = var.project_name
   aws_region   = var.aws_region
   kms_key_arn  = aws_kms_key.customer_managed.arn
+
+  network_firewall_arn = module.inspection_network.network_firewall_arn
 
   vpc_ids = {
     dmz        = module.demilitarized_zone.vpc_id

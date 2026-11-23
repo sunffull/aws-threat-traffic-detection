@@ -40,11 +40,7 @@ variable "enable_securityhub" {
   default     = false
 }
 
-variable "enable_macie" {
-  description = "Macie 활성화 여부"
-  type        = bool
-  default     = false
-}
+
 
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
@@ -60,4 +56,17 @@ variable "logging_monitoring" {
     condition     = var.logging_monitoring.blocked_events_threshold > 0
     error_message = "차단 알람 임계값은 0보다 커야 합니다."
   }
+}
+
+variable "s3_read_object_arns" {
+  description = "내부망 S3 엔드포인트의 GetObject 허용 대상 ARN 목록"
+  type        = list(string)
+  default     = []
+  nullable    = false
+}
+
+variable "enable_firewall_detection_rules" {
+  description = "검사망 Network Firewall 탐지·차단 그룹의 정책 연결 여부"
+  type        = bool
+  default     = false
 }
