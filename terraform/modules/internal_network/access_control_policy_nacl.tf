@@ -6,7 +6,7 @@ locals {
   private_2a_ingress_rules = merge(
     {
       IA02 = {
-        rule_number = 110
+        rule_number = 100
         protocol    = "tcp"
         from_port   = 22
         to_port     = 22
@@ -14,7 +14,7 @@ locals {
         enabled     = true
       }
       IA11 = {
-        rule_number = 130
+        rule_number = 110
         protocol    = "tcp"
         from_port   = 443
         to_port     = 443
@@ -22,7 +22,7 @@ locals {
         enabled     = true
       }
       IA12 = {
-        rule_number = 140
+        rule_number = 120
         protocol    = "tcp"
         from_port   = 443
         to_port     = 443
@@ -99,7 +99,7 @@ locals {
 
   private_2c_ingress_rules = {
     IC02 = {
-      rule_number = 110
+      rule_number = 100
       protocol    = "tcp"
       from_port   = 1024
       to_port     = 65535
@@ -107,7 +107,7 @@ locals {
       enabled     = true
     }
     IC05 = {
-      rule_number = 120
+      rule_number = 110
       protocol    = "tcp"
       from_port   = 443
       to_port     = 443
@@ -118,7 +118,7 @@ locals {
 
   private_2c_egress_rules = {
     IC04 = {
-      rule_number = 110
+      rule_number = 100
       protocol    = "tcp"
       from_port   = 1024
       to_port     = 65535
@@ -126,7 +126,7 @@ locals {
       enabled     = true
     }
     IC06 = {
-      rule_number = 120
+      rule_number = 110
       protocol    = "tcp"
       from_port   = 443
       to_port     = 443

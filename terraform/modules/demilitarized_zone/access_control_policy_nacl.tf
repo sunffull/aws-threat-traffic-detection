@@ -45,7 +45,7 @@ locals {
       enabled     = true
     }
     NA05 = {
-      rule_number = 120
+      rule_number = 110
       protocol    = "tcp"
       from_port   = 22
       to_port     = 22
@@ -53,7 +53,7 @@ locals {
       enabled     = true
     }
     NA06 = {
-      rule_number = 130
+      rule_number = 120
       protocol    = "tcp"
       from_port   = 443
       to_port     = 443
