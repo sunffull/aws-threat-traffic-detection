@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WBS 4.4: Ubuntu VPN 서버 설치 초안. 저장소에는 비밀값 없는 틀만 보관한다.
-# 승민: 저장소 밖 사본에 아래 인증서 4개와 실제 클라이언트 CN을 입력한다.
+# 승민: 저장소 밖 사본에 아래 인증서·키 4개를 입력한다.
 # Session Manager에서 sudo -i, unset HISTFILE 후 파일로 저장하고 bash로 실행한다.
 # CA 개인 키와 클라이언트 개인 키는 이 파일에도 서버에도 넣지 않는다.
 
@@ -28,9 +28,9 @@ __TLS_CRYPT_KEY__
 TLS_CRYPT_KEY_EOF
 )
 
-# TODO: 사람별 CN, 고정 IP 확정 (아래 값은 제안값)
-# - CLIENT_CNS: 승민이 발급한 인증서의 Common Name과 일치하도록 수정
-# - CLIENT_IPS: 승민, 해찬: 관리 대역(10.8.0.x) / 세진, 도훈, 민우: 공격 대역(10.8.1.x)에서 개별 IP 확정
+# 확정된 사람별 CN·고정 IP (두 배열은 같은 순서로 대응)
+# - CLIENT_CNS: 승민이 아래 CN으로 사람별 인증서를 발급
+# - CLIENT_IPS: 승민·해찬은 관리 대역(10.8.0.x), 세진·도훈·민우는 공격 대역(10.8.1.x)
 CLIENT_CNS=(seungmin haechan sejin dohun minwoo)
 CLIENT_IPS=(10.8.0.10 10.8.0.11 10.8.1.10 10.8.1.11 10.8.1.12)
 
