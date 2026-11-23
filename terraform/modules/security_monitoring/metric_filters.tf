@@ -34,7 +34,7 @@ locals {
       for scenario, signature_id in var.monitoring.network_firewall_signature_ids : "network-firewall-${scenario}" => {
         log_group = "network_firewall_alert"
         name      = "NetworkFirewallBlocked-${scenario}"
-        pattern   = "{ ${local.network_firewall_block_condition} && $.event.alert.signature_id = ${signature_id} }"
+        pattern   = "{ $.event.alert.signature_id = ${signature_id} }"
       }
     }
   )

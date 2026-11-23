@@ -1,11 +1,11 @@
 locals {
-  block_alarms = {
+  blocked_metrics = {
     waf_blocked              = "WAF 차단 요청"
     network_firewall_blocked = "Network Firewall 차단 경보"
   }
 
   block_alarm_names = {
-    for key in keys(local.block_alarms) : key => "${var.project_name}-${key}"
+    for key in keys(local.blocked_metrics) : key => "${var.project_name}-${key}"
   }
 }
 
@@ -37,7 +37,7 @@ resource "aws_sns_topic_policy" "security_alarms" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "blocked_events" {
-  for_each = local.block_alarms
+  for_each = local.blocked_metrics
 
   alarm_name          = local.block_alarm_names[each.key]
   alarm_description   = "${each.value}가 1분 동안 임계값 이상이면 통보"

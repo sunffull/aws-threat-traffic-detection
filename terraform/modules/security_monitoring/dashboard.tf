@@ -21,7 +21,7 @@ resource "aws_cloudwatch_dashboard" "security" {
             stat   = "Sum"
             period = local.dashboard_period
             metrics = [
-              for key, label in local.block_alarms : [
+              for key, label in local.blocked_metrics : [
                 local.metric_namespace,
                 aws_cloudwatch_log_metric_filter.security[key].metric_transformation[0].name,
                 { label = label }

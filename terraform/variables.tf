@@ -51,9 +51,12 @@ variable "notification_lambda_arn" {
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
   type = object({
-    waf_rule_ids                   = optional(map(string), {})
-    network_firewall_signature_ids = optional(map(number), {})
-    blocked_events_threshold       = optional(number, 5)
+    waf_rule_ids = optional(map(string), {})
+    network_firewall_signature_ids = optional(map(number), {
+      scenario1 = 1000101
+      scenario7 = 1000201
+    })
+    blocked_events_threshold = optional(number, 5)
   })
   default  = {}
   nullable = false
