@@ -17,7 +17,7 @@ resource "aws_guardduty_detector" "threat_detection" {
 resource "aws_guardduty_detector_feature" "additional_protection" {
   for_each = var.enable_guardduty ? toset([
     "S3_DATA_EVENTS", "EKS_AUDIT_LOGS", "EBS_MALWARE_PROTECTION",
-    "RDS_LOGIN_EVENTS", "EKS_RUNTIME_MONITORING", "LAMBDA_NETWORK_LOGS",
+    "RDS_LOGIN_EVENTS", "LAMBDA_NETWORK_LOGS",
     "RUNTIME_MONITORING"
   ]) : toset([])
   detector_id = aws_guardduty_detector.threat_detection[0].id

@@ -40,13 +40,6 @@ variable "enable_securityhub" {
   default     = false
 }
 
-variable "notification_lambda_arn" {
-  description = "알림용 Lambda 함수 ARN"
-  type        = string
-  default     = ""
-  nullable    = false
-}
-
 variable "enable_macie" {
   description = "Macie 활성화 여부"
   type        = bool

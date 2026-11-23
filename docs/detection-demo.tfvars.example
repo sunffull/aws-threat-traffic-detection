@@ -4,7 +4,6 @@ enable_access_analyzer = false
 enable_securityhub     = false
 enable_macie           = false
 enable_macie_job       = false
-notification_lambda_arn = ""
 macie_source_bucket_name = ""
 macie_source_prefix = "synthetic/"
 macie_results_bucket_name = ""

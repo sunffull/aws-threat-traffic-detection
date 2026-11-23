@@ -46,7 +46,7 @@ module "detection" {
   enable_access_analyzer    = var.enable_access_analyzer
   enable_securityhub        = var.enable_securityhub
   enable_macie              = var.enable_macie
-  notification_lambda_arn   = var.enable_security_notifications ? aws_lambda_function.security_notifications[0].arn : var.notification_lambda_arn
+  notification_lambda_arn   = module.alerting.lambda_arn
   config_log_bucket_name    = module.logging.config_delivery_destination.s3_bucket_name
   config_log_prefix         = module.logging.config_delivery_destination.s3_key_prefix
   config_log_kms_key_arn    = aws_kms_key.customer_managed.arn

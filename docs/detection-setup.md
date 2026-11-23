@@ -41,7 +41,6 @@ PR 준비 완료 전에 Config·Macie의 적용 범위와 정책 연결을 검�
 
 | 입력 | 연결할 대상 | 담당 지점 |
 |---|---|---|
-| notification_lambda_arn | 4.3의 같은 계정·서울 리전 알림 Lambda, 별칭 없는 함수 ARN | 알림 담당자 |
 | macie_source_bucket_name | 같은 계정·서울 리전 합성 고객 데이터 버킷 | 4.0 데이터 담당자 |
 | macie_source_prefix | 기본 synthetic/. 이 경로에 업로드한 지원 형식만 검사 | 데이터 담당자 |
 | macie_results_bucket_name | 검사 결과 저장용 기존 S3 버킷 | logging/데이터 담당자 |
