@@ -97,20 +97,6 @@ resource "aws_security_group" "web_server_alb" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_http" {
-  security_group_id = aws_security_group.web_server_alb.id
-  description       = "HTTP from VPN clients"
-
-  cidr_ipv4   = var.vpn_client_cidr_block
-  ip_protocol = "tcp"
-  from_port   = 80
-  to_port     = 80
-
-  tags = {
-    Name = "internal-web-server-alb-sg-ingress-http"
-  }
-}
-
 resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_https" {
   security_group_id = aws_security_group.web_server_alb.id
   description       = "HTTPS from VPN clients"

@@ -50,26 +50,6 @@ resource "aws_lb_target_group_attachment" "web_server_alb" {
   port             = 443
 }
 
-resource "aws_lb_listener" "web_server_alb_http_listener" {
-  load_balancer_arn = aws_lb.web_server_alb.arn
-  protocol          = "HTTP"
-  port              = 80
-
-  default_action {
-    type = "redirect"
-
-    redirect {
-      protocol    = "HTTPS"
-      port        = "443"
-      status_code = "HTTP_301"
-    }
-  }
-
-  tags = {
-    Name = "internal-web-server-alb-http-listener"
-  }
-}
-
 resource "aws_lb_listener" "web_server_alb_https_listener" {
   load_balancer_arn = aws_lb.web_server_alb.arn
   protocol          = "HTTPS"

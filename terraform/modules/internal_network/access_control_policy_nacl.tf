@@ -5,14 +5,6 @@ locals {
 
   private_2a_ingress_rules = merge(
     {
-      IA01 = {
-        rule_number = 100
-        protocol    = "tcp"
-        from_port   = 80
-        to_port     = 80
-        cidr_block  = var.vpn_client_cidr_block
-        enabled     = true
-      }
       IA02 = {
         rule_number = 110
         protocol    = "tcp"
@@ -106,14 +98,6 @@ locals {
   )
 
   private_2c_ingress_rules = {
-    IC01 = {
-      rule_number = 100
-      protocol    = "tcp"
-      from_port   = 80
-      to_port     = 80
-      cidr_block  = var.vpn_client_cidr_block
-      enabled     = true
-    }
     IC02 = {
       rule_number = 110
       protocol    = "tcp"

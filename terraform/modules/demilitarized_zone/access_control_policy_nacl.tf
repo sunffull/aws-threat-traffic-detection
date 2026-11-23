@@ -44,14 +44,6 @@ locals {
       cidr_block  = "0.0.0.0/0"
       enabled     = true
     }
-    NA04 = {
-      rule_number = 110
-      protocol    = "tcp"
-      from_port   = 80
-      to_port     = 80
-      cidr_block  = var.internal_vpc_cidr_block
-      enabled     = true
-    }
     NA05 = {
       rule_number = 120
       protocol    = "tcp"
