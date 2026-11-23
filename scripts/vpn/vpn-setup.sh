@@ -185,6 +185,14 @@ ExecStart=
 ExecStart=/usr/sbin/openvpn --status %t/openvpn-server/status-%i.log --status-version 2 --config %i.conf
 SYSTEMD_EOF
 systemctl daemon-reload
+# 조회 실패를 정상 적용으로 오인하지 않고, 다른 drop-in의 시각 생략 옵션도 확인한다.
+if ! effective_exec_start=$(systemctl show openvpn-server@server -p ExecStart --value); then
+    die 'OpenVPN의 적용된 ExecStart를 조회하지 못했습니다. 유닛을 확인하세요.'
+fi
+[[ -n "$effective_exec_start" ]] || die 'OpenVPN의 적용된 ExecStart가 비어 있습니다. 유닛을 확인하세요.'
+if [[ "$effective_exec_start" == *--suppress-timestamps* ]]; then
+    die 'override 적용 후에도 --suppress-timestamps가 남아 있습니다. 유닛을 확인하세요.'
+fi
 systemctl enable openvpn-server@server
 systemctl restart openvpn-server@server
 systemctl is-active --quiet openvpn-server@server
