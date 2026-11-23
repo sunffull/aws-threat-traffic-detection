@@ -170,11 +170,21 @@ verb 3
 OPENVPN_EOF
 
 # -----------------------------------------------------------------------------
-# 7. IP 포워딩 활성화 및 OpenVPN 서비스 시작
+# 7. IP 포워딩·로그 시각 설정 및 OpenVPN 서비스 시작
 # -----------------------------------------------------------------------------
 # NAT·MASQUERADE는 설정하지 않는다. 사용자 10.8.x.x를 TGW·검사 VPC까지 보존한다.
 printf 'net.ipv4.ip_forward = 1\n' > /etc/sysctl.d/99-cnb-vpn.conf
 sysctl -p /etc/sysctl.d/99-cnb-vpn.conf
+
+# Ubuntu 패키지의 시각 생략 옵션을 제거한다. 이 인스턴스의 override는 스크립트가 관리한다.
+# 패키지 원본 유닛은 유지하고, VM에서 검증한 실행 명령을 매번 같은 내용으로 작성한다.
+install -d -m 755 /etc/systemd/system/openvpn-server@server.service.d
+cat > /etc/systemd/system/openvpn-server@server.service.d/override.conf <<'SYSTEMD_EOF'
+[Service]
+ExecStart=
+ExecStart=/usr/sbin/openvpn --status %t/openvpn-server/status-%i.log --status-version 2 --config %i.conf
+SYSTEMD_EOF
+systemctl daemon-reload
 systemctl enable openvpn-server@server
 systemctl restart openvpn-server@server
 systemctl is-active --quiet openvpn-server@server
