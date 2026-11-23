@@ -220,9 +220,14 @@ cat > "$CW_CONFIG" <<'CLOUDWATCH_EOF'
   }
 }
 CLOUDWATCH_EOF
-/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
-    -a fetch-config -m ec2 -s -c "file:$CW_CONFIG"
-systemctl enable amazon-cloudwatch-agent
-systemctl is-active --quiet amazon-cloudwatch-agent
-
-printf '%s\n' '설치 완료. VPN 접속·고정 IP·내부망 경로·/cnb/vpn 실제 로그 도착은 별도로 확인하세요.'
+# 로컬 VM에는 EC2 메타데이터가 없으므로 명시한 경우에만 적용·시작을 생략한다.
+if [[ "${VPN_SETUP_SKIP_CLOUDWATCH_START:-0}" == 1 ]]; then
+    printf '경고: CloudWatch 설정 적용·시작을 건너뜁니다(로컬 VM 시험 전용).\n' >&2
+    printf '%s\n' '로컬 설치 완료. VPN 접속·고정 IP·로컬 로그는 별도로 확인하세요. CloudWatch 전송은 미검증입니다.'
+else
+    /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+        -a fetch-config -m ec2 -s -c "file:$CW_CONFIG"
+    systemctl enable amazon-cloudwatch-agent
+    systemctl is-active --quiet amazon-cloudwatch-agent
+    printf '%s\n' '설치 완료. VPN 접속·고정 IP·내부망 경로·/cnb/vpn 실제 로그 도착은 별도로 확인하세요.'
+fi
