@@ -5,39 +5,62 @@ import os
 import urllib.error
 import urllib.request
 from collections import Counter
+from html import escape
 from urllib.parse import urlsplit
+
+
+def display(value, limit=100):
+    text = " ".join(str(value or "미상").split())
+    if len(text) > limit:
+        text = text[:limit - 1] + "…"
+    return escape(text, quote=False)
+
+
+def waf_child_rule(log):
+    rule = log.get("terminatingRuleId")
+    if rule == "Default_Action" or log.get("terminatingRuleType") not in (None, "GROUP", "MANAGED_RULE_GROUP"):
+        return None
+    candidates = []
+    for group in log.get("ruleGroupList") or []:
+        child = group.get("terminatingRule") or {}
+        if child.get("action") != "BLOCK" or not child.get("ruleId"):
+            continue
+        if rule and group.get("ruleGroupId") == rule:
+            return child["ruleId"]
+        candidates.append(child["ruleId"])
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def waf_block_detail(log):
+    if log.get("action") != "BLOCK":
+        return None
+    request = log.get("httpRequest") or {}
+    path = (request.get("uri") or "").partition("?")[0].partition("#")[0]
+    return log.get("terminatingRuleId"), waf_child_rule(log), request.get("clientIp"), path
 
 
 def firewall_messages(data):
     batch = json.loads(gzip.decompress(base64.b64decode(data)))
     if batch.get("messageType") != "DATA_MESSAGE":
         return []
-
-    waf = batch["logGroup"].startswith("aws-waf-logs-")
-    rules = Counter()
-    for record in batch["logEvents"]:
-        log = json.loads(record["message"])
-        if waf:
-            kind = "차단"
-            rule = log.get("terminatingRuleId", "?")
-            ip = log.get("httpRequest", {}).get("clientIp")
-        else:
-            event = log.get("event", {})
-            alert = event.get("alert", {})
-            kind = "차단" if alert.get("action") == "blocked" else "탐지"
-            rule = alert.get("signature_id", "?")
-            ip = event.get("src_ip")
-        rules[(kind, str(rule)[:120], ip or "미상")] += 1
-
-    if not rules:
+    if not batch["logGroup"].startswith("aws-waf-logs-"):
+        # NFW 원본은 로그 그룹에 보관하고 Slack에는 SNS 임계치 알람만 보낸다.
         return []
-    title = "WAF | 차단 로그" if waf else "NFW | 알림 로그"
-    lines = [f"{title} {rules.total()}건"]
-    for (kind, rule, ip), count in rules.most_common(5):
-        entry = rule if waf else f"{kind} | {rule}"
-        lines.append(f"{entry} | 출발지 {ip} | {count}건")
-    if len(rules) > 5:
-        lines.append(f"그 외 {len(rules) - 5}개 조합")
+
+    counts = Counter()
+    for record in batch["logEvents"]:
+        detail = waf_block_detail(json.loads(record["message"]))
+        if detail:
+            counts[detail] += 1
+
+    if not counts:
+        return []
+    lines = [f"WAF | 차단 로그 {counts.total()}건"]
+    for (rule, child, ip, path), count in counts.most_common(5):
+        label = f"{display(rule)} / {display(child)}" if child else display(rule)
+        lines.append(f"{label} | 출발지 {display(ip)} | 경로 {display(path, 120)} | {count}건")
+    if len(counts) > 5:
+        lines.append(f"그 외 {len(counts) - 5}개 조합")
     return ["\n".join(lines)]
 
 
@@ -69,6 +92,9 @@ def messages(event):
         except ValueError:
             continue
         if isinstance(alarm, dict) and alarm.get("AlarmName"):
+            trigger = alarm.get("Trigger") or {}
+            if trigger.get("MetricName") == "NetworkFirewallBlockedAlerts" and alarm.get("NewStateValue") != "ALARM":
+                continue
             result.append(
                 f"CloudWatch | {alarm['AlarmName']} | "
                 f"{alarm.get('NewStateValue', '?')}\n"

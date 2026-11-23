@@ -7,6 +7,6 @@ output "blocked_log_patterns" {
   description = "알림 Lambda에 전달할 로그 필터"
   value = {
     network_firewall_alert   = "{ (${local.network_firewall_block_condition}) || ($.event.alert.signature_id = 1000101) }"
-    web_application_firewall = "{ ${local.waf_block_condition} }"
+    web_application_firewall = "{ $.action = \"BLOCK\" }"
   }
 }
