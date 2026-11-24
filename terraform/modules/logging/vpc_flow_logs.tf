@@ -37,6 +37,14 @@ resource "aws_iam_role_policy" "vpc_flow_logs" {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "${aws_cloudwatch_log_group.logs["vpc_flow"].arn}:log-stream:*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Encrypt", "kms:GenerateDataKey*", "kms:Describe*"]
+        Resource = var.kms_key_arn
+        Condition = {
+          StringEquals = { "kms:ViaService" = "logs.${var.aws_region}.${data.aws_partition.current.dns_suffix}" }
+        }
       }
     ]
   })

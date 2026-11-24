@@ -52,3 +52,4 @@ terraform.rc
 .venv/
 __pycache__/
 *.py[cod]
+**/build/

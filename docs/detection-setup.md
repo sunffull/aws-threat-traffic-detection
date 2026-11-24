@@ -24,7 +24,7 @@ PR의 최신 커밋에서 Terraform CI와 Checkov 결과를 확인한다. 3.7의
 
 ## 알림 연동
 
-GuardDuty를 켜려면 `notification_lambda_arn`에 4.3에서 준비한 같은 계정·리전의 알림 Lambda 함수 ARN을 입력한다. 이 값에는 함수 별칭을 붙이지 않는다.
+GuardDuty 알림은 `module.alerting.lambda_arn`으로 연결한다. 승민이 등록한 SSM SecureString의 이름을 `slack_webhook_parameter_name`에 지정한다. NFW 임계치 알림은 `enable_notification_alarm_subscription = true`로 기존 SNS 토픽을 구독한다.
 
 탐지 모듈은 EventBridge 규칙, Lambda 대상, 호출 권한을 정의한다. Lambda의 GuardDuty 이벤트 처리와 Slack 전송은 4.3에서 구성한다. Lambda는 EventBridge 이벤트의 `detail`을 읽는다.
 
@@ -43,8 +43,8 @@ AWS Config의 구성 기록은 Security Hub CSPM 무료 체험 중에도 별도 
 ## 4.6 시연
 
 1. `aws login`으로 프로젝트 계정에 인증하고 서울 리전을 확인한다. 기존 Config 레코더, GuardDuty 탐지기 또는 CSPM이 있으면 생성 전에 관리 주체를 확인한다.
-2. [변수 예시](detection-demo.tfvars.example)를 참고해 사용할 서비스의 `enable_*`를 `true`로 지정한다. GuardDuty를 켤 때는 4.3 Lambda ARN을 입력한다.
-3. 지정 배포 담당자(해찬)가 전체 `terraform plan`을 검토한 뒤 시연에 필요한 서비스를 활성화한다.
+2. 사용할 서비스의 `enable_*`를 `true`로 지정한다. GuardDuty 알림을 받으려면 `enable_security_notifications`도 `true`로 지정한다.
+3. 지정 배포 담당자(승민)가 전체 `terraform plan`을 검토한 뒤 시연에 필요한 서비스를 활성화한다.
 4. Config 레코더가 시작됐는지, 로그 버킷에 `config/` 경로로 기록이 도착하는지 확인한다. Security Hub CSPM에서 표준과 점수를 확인한다. 최초 점수 계산에는 시간이 걸릴 수 있다.
 5. `terraform/`에서 `terraform output -raw detection_guardduty_detector_id`로 탐지기 ID를 확인한다. 심각도 7 이상인 GuardDuty 샘플 Finding을 하나 생성해 EventBridge → Lambda → Slack 전달을 확인하고, 증빙에 샘플이라고 표시한다. [GuardDuty 샘플 Finding](https://docs.aws.amazon.com/guardduty/latest/ug/sample_findings.html)
 6. Access Analyzer에서 지원 리소스의 외부 접근 분석 결과를 확인한다.
