@@ -39,26 +39,40 @@ def waf_block_detail(log):
     return log.get("terminatingRuleId"), waf_child_rule(log), request.get("clientIp"), path
 
 
+def network_firewall_detail(log):
+    event = log.get("event") or {}
+    alert = event.get("alert") or {}
+    if not alert:
+        return None
+    action = "차단" if alert.get("action") == "blocked" else "탐지"
+    rule = f"{action} SID {alert.get('signature_id') or '미상'}"
+    return rule, alert.get("signature"), event.get("src_ip"), event.get("dest_ip")
+
+
 def firewall_messages(data):
     batch = json.loads(gzip.decompress(base64.b64decode(data)))
     if batch.get("messageType") != "DATA_MESSAGE":
         return []
-    if not batch["logGroup"].startswith("aws-waf-logs-"):
-        # NFW 원본은 로그 그룹에 보관하고 Slack에는 SNS 임계치 알람만 보낸다.
+    group = batch["logGroup"]
+    if group.startswith("aws-waf-logs-"):
+        get_detail, heading, target_label = waf_block_detail, "WAF | 차단 로그", "경로"
+    elif group.endswith("/nfw-alert"):
+        get_detail, heading, target_label = network_firewall_detail, "NFW | 로그", "목적지"
+    else:
         return []
 
     counts = Counter()
     for record in batch["logEvents"]:
-        detail = waf_block_detail(json.loads(record["message"]))
+        detail = get_detail(json.loads(record["message"]))
         if detail:
             counts[detail] += 1
 
     if not counts:
         return []
-    lines = [f"WAF | 차단 로그 {counts.total()}건"]
-    for (rule, child, ip, path), count in counts.most_common(5):
-        label = f"{display(rule)} / {display(child)}" if child else display(rule)
-        lines.append(f"{label} | 출발지 {display(ip)} | 경로 {display(path, 120)} | {count}건")
+    lines = [f"{heading} {counts.total()}건"]
+    for (rule, rule_name, ip, target), count in counts.most_common(5):
+        label = f"{display(rule)} / {display(rule_name)}" if rule_name else display(rule)
+        lines.append(f"{label} | 출발지 {display(ip)} | {target_label} {display(target, 120)} | {count}건")
     if len(counts) > 5:
         lines.append(f"그 외 {len(counts) - 5}개 조합")
     return ["\n".join(lines)]

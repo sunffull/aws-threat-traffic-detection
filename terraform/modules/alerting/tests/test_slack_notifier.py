@@ -34,9 +34,25 @@ class SlackNotificationsTest(unittest.TestCase):
             "WAF | 차단 로그 1건\ncommon / SizeLimit | 출발지 192.0.2.10 | 경로 /customers | 1건"
         ])
 
-    def test_nfw_sends_only_the_threshold_alarm(self):
-        record = {"event": {"alert": {"action": "blocked", "signature_id": 1000201}}}
-        self.assertEqual(messages(log_event("/cnb/nfw-alert", [record] * 5)), [])
+    def test_network_firewall_reports_detection_and_block_with_addresses(self):
+        detection = {"event": {
+            "src_ip": "10.8.1.10", "dest_ip": "10.1.0.10",
+            "alert": {"signature_id": 1000101, "signature": "CNB attacker TCP attempt", "action": "allowed"},
+        }}
+        block = {"event": {
+            "src_ip": "10.1.0.10", "dest_ip": "1.1.1.1",
+            "alert": {"signature_id": 1000201, "signature": "CNB internal internet denied", "action": "blocked"},
+        }}
+        event = log_event("/cnb/nfw-alert", [detection, detection, block])
+        self.assertEqual(messages(event), [
+            "NFW | 로그 3건\n"
+            "탐지 SID 1000101 / CNB attacker TCP attempt | 출발지 10.8.1.10 | 목적지 10.1.0.10 | 2건\n"
+            "차단 SID 1000201 / CNB internal internet denied | 출발지 10.1.0.10 | 목적지 1.1.1.1 | 1건"
+        ])
+        self.assertEqual(len(messages(log_event("/cnb/nfw-alert", [detection]))), 1)
+        self.assertEqual(messages(log_event("/cnb/nfw-flow", [detection])), [])
+
+    def test_nfw_threshold_alarm_still_sends_on_alarm_transition(self):
         alarm = {
             "AlarmName": "cnb-network_firewall_blocked",
             "Trigger": {"MetricName": "NetworkFirewallBlockedAlerts"},
