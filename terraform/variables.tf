@@ -16,6 +16,18 @@ variable "install_mode" {
   default     = false
 }
 
+variable "web_server_ami_id" {
+  description = "웹서버 골든 AMI ID. 비우면 Ubuntu 공식 AMI로 띄운다"
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.web_server_ami_id == "" || can(regex("^ami-[0-9a-f]{8,17}$", var.web_server_ami_id))
+    error_message = "web_server_ami_id는 비우거나 ami-로 시작하는 ID여야 합니다."
+  }
+}
+
 variable "scenario7_route" {
   description = "시나리오 7용 내부망 인터넷 경로만 활성화 여부."
   type        = bool
