@@ -47,7 +47,7 @@ resource "aws_cloudwatch_metric_alarm" "blocked_events" {
   statistic           = "Sum"
   period              = 60
   evaluation_periods  = 1
-  threshold           = var.monitoring.blocked_events_threshold
+  threshold           = each.key == "network_firewall_blocked" ? var.monitoring.blocked_events_threshold : 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.security_alarms.arn]
