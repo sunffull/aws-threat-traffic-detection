@@ -1,7 +1,8 @@
 locals {
   blocked_metrics = {
-    waf_blocked              = "WAF 차단 요청"
-    network_firewall_blocked = "Network Firewall 차단 경보"
+    waf_blocked               = "WAF 차단 요청"
+    network_firewall_blocked  = "Network Firewall 차단 경보"
+    network_firewall_detected = "Network Firewall 탐지 경보"
   }
 
   block_alarm_names = {
