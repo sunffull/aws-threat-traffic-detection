@@ -3,14 +3,89 @@
 웹서버(`internal-web-server`, Ubuntu 26.04)에 Apache·PHP·MariaDB·DVWA를 올리고 CNB 가상은행 화면과 합성 데이터를 얹는 절차입니다.
 명령은 한 줄씩 복사해 실행합니다. 오류가 나면 그 줄부터 다시 합니다.
 
+패키지와 DVWA는 내부망과 연결이 없는 빌드 환경(계정 기본 VPC)에서 골든 AMI로 미리 만들고(0절), 웹서버는 그 AMI로 띄웁니다. 그래서 내부망 웹서버에는 인터넷 경로를 열지 않습니다(전자금융감독규정 제15조①3호). AMI에는 공개 패키지와 공개 DVWA 코드만 넣고, DB 비밀번호·합성 데이터·저장소 파일은 넣지 않습니다.
+
+| 시점 | 실행 절 |
+|---|---|
+| 예행 전 1회 (승민 PC) | 0 |
+| 예행·시연일 웹서버 준비 (4.6 순서7~8) | 1 → 3 → 4 → 5 → 6 |
+| AMI를 쓸 수 없을 때만 (대비책) | `install_mode = true`로 apply → 1 → 2 → 3 → 4 → 5 → 6 → `install_mode = false`로 apply |
+
 | 파일 | 용도 |
 |---|---|
 | `dvwa-config.php` | DVWA 설정. 보안 수준 low, DB 비밀번호 자리 `__DB_PASSWORD__` |
 | `health.html` | ALB 상태 검사 경로 `/health.html` (로그인 리디렉션 없이 200) |
 | `branding/` | DVWA와 같은 상대경로의 교체 파일. 원본은 고치지 않고 덮어씀 |
 | `cnb_seed.sql` | 합성 고객 데이터(S등급). `gen_seed.py`로 생성 |
+| `build_web_ami.sh` | 골든 AMI 빌드 EC2의 user-data. 패키지·DVWA 설치와 정리 뒤 스스로 종료 |
 
 DVWA는 커밋 `a1978a2fed195acd093010af6395f86a281537ca`에 고정합니다. `branding/`의 PHP 파일은 이 커밋의 원본을 바탕으로 만들었으므로 다른 커밋을 쓰면 화면이 깨질 수 있습니다.
+
+## 0. 골든 AMI 빌드 (승민 PC Git Bash, 예행 전 1회)
+
+빌드 EC2는 계정 기본 VPC에 띄우고, 인바운드 규칙이 없는 전용 SG(아웃바운드 80·443만), 키 페어와 IAM 역할 없이, IMDSv2만 쓰도록 만듭니다. 계정 가드레일(`cnb-guardrails`)이 시작할 때 공인 IP를 자동으로 붙이는 것을 막으므로, 공인 IP 없이 띄운 뒤 EIP를 붙이고 빌드가 끝나면 바로 해제합니다. 저장소 루트에서 같은 터미널로 실행합니다. 예상 요금은 빌드 1회 100원 안팎, 스냅샷 보관 월 600원 안팎입니다.
+
+```bash
+export AWS_DEFAULT_REGION=ap-northeast-2
+file scripts/web/build_web_ami.sh
+VPC_ID=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query "Vpcs[0].VpcId" --output text)
+SUBNET_ID=$(aws ec2 describe-subnets --filters Name=vpc-id,Values=$VPC_ID Name=default-for-az,Values=true Name=availability-zone,Values=ap-northeast-2a --query "Subnets[0].SubnetId" --output text)
+BASE_AMI=$(aws ec2 describe-images --owners 099720109477 --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-resolute-26.04-amd64-server-20261028" --query "Images[0].ImageId" --output text)
+echo "$VPC_ID $SUBNET_ID $BASE_AMI"
+```
+
+`file` 결과에 `CRLF`가 없고, 마지막 줄에 `None`이 없어야 합니다.
+
+```bash
+SG_ID=$(aws ec2 create-security-group --group-name cnb-web-ami-build --description "CNB web AMI build, no inbound" --vpc-id "$VPC_ID" --query GroupId --output text)
+aws ec2 revoke-security-group-egress --group-id "$SG_ID" --ip-permissions '[{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}]}]'
+aws ec2 authorize-security-group-egress --group-id "$SG_ID" --ip-permissions '[{"IpProtocol":"tcp","FromPort":80,"ToPort":80,"IpRanges":[{"CidrIp":"0.0.0.0/0"}]},{"IpProtocol":"tcp","FromPort":443,"ToPort":443,"IpRanges":[{"CidrIp":"0.0.0.0/0"}]}]'
+```
+
+```bash
+BUILD_ID=$(aws ec2 run-instances --image-id "$BASE_AMI" --instance-type t3.medium --subnet-id "$SUBNET_ID" --security-group-ids "$SG_ID" --no-associate-public-ip-address --instance-initiated-shutdown-behavior stop --credit-specification CpuCredits=standard --metadata-options HttpTokens=required,HttpEndpoint=enabled --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"Encrypted":true,"VolumeType":"gp3","DeleteOnTermination":true}}]' --user-data file://scripts/web/build_web_ami.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=cnb-web-ami-build}]' 'ResourceType=volume,Tags=[{Key=Name,Value=cnb-web-ami-build-root}]' --query "Instances[0].InstanceId" --output text)
+aws ec2 wait instance-running --instance-ids "$BUILD_ID"
+ALLOC_ID=$(aws ec2 allocate-address --domain vpc --tag-specifications 'ResourceType=elastic-ip,Tags=[{Key=Name,Value=cnb-web-ami-build}]' --query AllocationId --output text)
+aws ec2 associate-address --instance-id "$BUILD_ID" --allocation-id "$ALLOC_ID"
+echo "$BUILD_ID $ALLOC_ID $SG_ID"
+```
+
+마지막 줄의 ID 세 개를 메모합니다. 루트 볼륨은 계정의 EBS 기본 키(`alias/aws/ebs`)로 암호화되므로 AMI도 같은 키를 씁니다. 3.3 고객 관리형 키는 destroy 때 삭제 대기에 들어가므로 AMI에 쓰지 않습니다.
+
+빌드가 끝나면 서버가 스스로 종료합니다. 아래 `grep` 결과가 1 이상이어야 성공입니다.
+
+```bash
+aws ec2 wait instance-stopped --instance-ids "$BUILD_ID" || aws ec2 wait instance-stopped --instance-ids "$BUILD_ID"
+aws ec2 get-console-output --instance-id "$BUILD_ID" --latest --output text | grep -c CNB_AMI_BUILD_OK
+aws ec2 disassociate-address --association-id "$(aws ec2 describe-addresses --allocation-ids "$ALLOC_ID" --query "Addresses[0].AssociationId" --output text)"
+aws ec2 release-address --allocation-id "$ALLOC_ID"
+```
+
+waiter가 20분 안에 끝나지 않거나 `grep` 결과가 0이면 `aws ec2 get-console-output --instance-id "$BUILD_ID" --latest --output text | tail -40`으로 실패한 줄을 확인합니다. 다시 빌드할 때는 EIP를 해제하고 인스턴스를 terminate한 뒤 위 run-instances부터 실행합니다.
+
+```bash
+GOLDEN_AMI=$(aws ec2 create-image --instance-id "$BUILD_ID" --name "cnb-web-golden-$(date +%Y%m%d-%H%M)" --description "CNB web base: apache php mariadb DVWA a1978a2, no data" --tag-specifications 'ResourceType=image,Tags=[{Key=Name,Value=cnb-web-golden}]' 'ResourceType=snapshot,Tags=[{Key=Name,Value=cnb-web-golden}]' --query ImageId --output text)
+aws ec2 wait image-available --image-ids "$GOLDEN_AMI" || aws ec2 wait image-available --image-ids "$GOLDEN_AMI"
+aws ec2 describe-images --image-ids "$GOLDEN_AMI" --query "Images[0].{state:State,public:Public,encrypted:BlockDeviceMappings[0].Ebs.Encrypted}"
+printf 'GOLDEN_AMI=%s\n' "$GOLDEN_AMI"
+```
+
+`state`가 `available`, `public`이 `false`, `encrypted`가 `true`여야 합니다. AMI ID는 시연일 tfvars의 `web_server_ami_id`에만 적습니다.
+
+```bash
+aws ec2 terminate-instances --instance-ids "$BUILD_ID"
+aws ec2 wait instance-terminated --instance-ids "$BUILD_ID"
+aws ec2 delete-security-group --group-id "$SG_ID"
+aws ec2 describe-instances --filters Name=tag:Name,Values=cnb-web-ami-build Name=instance-state-name,Values=pending,running,stopping,stopped --query "Reservations[].Instances[].InstanceId" --output text
+aws ec2 describe-addresses --filters Name=tag:Name,Values=cnb-web-ami-build --query "Addresses[].AllocationId" --output text
+```
+
+마지막 두 줄이 빈 줄이어야 빌드 리소스가 모두 정리된 것입니다. AMI와 스냅샷은 5.3에서 지웁니다.
+
+```bash
+aws ec2 deregister-image --image-id "<GOLDEN_AMI>"
+aws ec2 delete-snapshot --snapshot-id "$(aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Name,Values=cnb-web-golden --query "Snapshots[0].SnapshotId" --output text)"
+```
 
 ## 1. 파일 전송 (승민 PC, 4.6 순서6 이후)
 
@@ -26,9 +101,9 @@ scp -i ~/.ssh/cnb-web-server -r scripts/web ubuntu@$WEB_IP:/tmp/cnb-web
 ssh -i ~/.ssh/cnb-web-server ubuntu@$WEB_IP
 ```
 
-## 2. 설치 (웹서버, 4.6 순서7~8 설치 모드)
+## 2. 설치 (대비책: 골든 AMI를 쓸 수 없을 때만, 설치 모드)
 
-패키지와 DVWA를 받아야 하므로 설치 모드에서 실행합니다.
+골든 AMI로 띄운 웹서버는 이 절을 건너뜁니다. AMI를 쓸 수 없을 때만 `web_server_ami_id`를 비우고 `install_mode = true`로 apply한 뒤 실행하고, 6절까지 마치면 `install_mode = false`로 apply해 인터넷 경로를 회수합니다.
 
 ```bash
 sudo apt-get update
@@ -54,7 +129,10 @@ sudo chown -R www-data:www-data /var/www/html/DVWA/hackable/uploads /var/www/htm
 
 ## 4. CNB 화면, 상태 검사 페이지, HTTPS
 
+자체 서명 인증서(snakeoil)는 웹서버마다 새로 만듭니다. 골든 AMI에 들어 있는 빌드 EC2의 인증서와 개인키를 쓰지 않기 위해서입니다. `a2enmod`·`a2ensite`는 AMI에서 이미 켜져 있어도 다시 실행해도 됩니다.
+
 ```bash
+sudo make-ssl-cert generate-default-snakeoil --force-overwrite
 sudo cp -r /tmp/cnb-web/branding/* /var/www/html/DVWA/
 sudo cp /tmp/cnb-web/health.html /var/www/html/health.html
 sudo a2enmod ssl
@@ -62,12 +140,15 @@ sudo a2ensite default-ssl
 sudo service apache2 reload
 ```
 
-인증서는 Apache 설치 때 만들어지는 자체 서명 인증서(snakeoil)를 씁니다. 아래 파일이 없으면 다음 줄로 만듭니다.
+골든 AMI로 띄운 웹서버에서는 아래도 확인합니다.
 
 ```bash
-ls /etc/ssl/certs/ssl-cert-snakeoil.pem
-sudo make-ssl-cert generate-default-snakeoil --force-overwrite && sudo service apache2 reload
+systemctl is-active apache2 mariadb
+systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer
+sudo git -C /var/www/html/DVWA rev-parse HEAD
 ```
+
+`active` 두 줄, `disabled` 두 줄, 커밋 `a1978a2f…`가 나와야 합니다.
 
 ## 5. DB 생성(Create / Reset Database)과 합성 데이터 시딩
 
