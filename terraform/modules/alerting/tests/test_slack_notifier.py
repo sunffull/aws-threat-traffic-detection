@@ -1,5 +1,3 @@
-import base64
-import gzip
 import json
 import os
 import sys
@@ -8,60 +6,87 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lambda_src"))
+import slack_notifier
 from slack_notifier import messages, send_slack_notifications
 
-
-def log_event(group, records):
-    batch = {
-        "messageType": "DATA_MESSAGE",
-        "logGroup": group,
-        "logEvents": [{"message": json.dumps(record)} for record in records],
-    }
-    data = gzip.compress(json.dumps(batch).encode())
-    return {"awslogs": {"data": base64.b64encode(data).decode()}}
+NFW_GROUP = "/cnb/nfw-alert"
+WAF_GROUP = "aws-waf-logs-cnb"
+ALARM_LOG_GROUPS = json.dumps({
+    "NetworkFirewallBlockedAlerts": NFW_GROUP,
+    "NetworkFirewallDetectedAlerts": NFW_GROUP,
+    "WafBlockedRequests": WAF_GROUP,
+})
 
 
+class FakeLogs:
+    def __init__(self, records, statuses=("Running", "Complete")):
+        self.records = records
+        self.statuses = list(statuses)
+        self.queries = []
+
+    def start_query(self, **kwargs):
+        self.queries.append(kwargs)
+        return {"queryId": "query-1"}
+
+    def get_query_results(self, queryId):
+        status = self.statuses.pop(0)
+        rows = [[{"field": "@message", "value": json.dumps(record)}] for record in self.records]
+        return {"status": status, "results": rows if status == "Complete" else []}
+
+
+def alarm_event(metric, name, state="ALARM"):
+    alarm = {"AlarmName": name, "NewStateValue": state, "NewStateReason": "Threshold Crossed",
+             "Trigger": {"MetricName": metric}}
+    return {"Records": [{"EventSource": "aws:sns", "Sns": {"Message": json.dumps(alarm)}}]}
+
+
+def nfw(action, signature_id, signature, src="10.8.1.10", dest="10.1.0.10"):
+    alert = {"action": action, "signature": signature}
+    if signature_id:
+        alert["signature_id"] = signature_id
+    return {"event": {"src_ip": src, "dest_ip": dest, "alert": alert}}
+
+
+@patch.dict(os.environ, ALARM_LOG_GROUPS=ALARM_LOG_GROUPS)
+@patch.object(slack_notifier.time, "sleep", lambda seconds: None)
 class SlackNotificationsTest(unittest.TestCase):
-    def test_waf_reports_only_the_blocking_rule_and_request_path(self):
+    def test_waf_alarm_adds_blocking_rule_and_request_path(self):
         request = {
             "action": "BLOCK",
             "terminatingRuleId": "common",
             "ruleGroupList": [{"terminatingRule": {"action": "BLOCK", "ruleId": "SizeLimit"}}],
-            "httpRequest": {"clientIp": "192.0.2.10", "uri": "/customers", "args": "private"},
+            "httpRequest": {"clientIp": "192.0.2.10", "uri": "/customers?id=1", "args": "private"},
         }
-        event = log_event("aws-waf-logs-cnb", [request, dict(request, action="COUNT")])
-        self.assertEqual(messages(event), [
-            "WAF | 차단 로그 1건\ncommon / SizeLimit | 출발지 192.0.2.10 | 경로 /customers | 1건"
-        ])
+        logs = FakeLogs([request])
+        [text] = messages(alarm_event("WafBlockedRequests", "cnb-waf_blocked"), logs, now=1_800_000_000)
+        self.assertEqual(text, "CloudWatch | cnb-waf_blocked | ALARM\nThreshold Crossed\n"
+                               "최근 5분 상위 조합 (표본 1건)\n"
+                               "common / SizeLimit | 출발지 192.0.2.10 | 경로 /customers | 1건")
+        self.assertEqual(logs.queries[0]["logGroupName"], WAF_GROUP)
+        self.assertEqual(logs.queries[0]["endTime"] - logs.queries[0]["startTime"], 300)
+        self.assertIn('| filter action = "BLOCK" |', logs.queries[0]["queryString"])
 
-    def test_network_firewall_reports_detection_and_block_with_addresses(self):
-        detection = {"event": {
-            "src_ip": "10.8.1.10", "dest_ip": "10.1.0.10",
-            "alert": {"signature_id": 1000101, "signature": "CNB attacker TCP attempt", "action": "allowed"},
-        }}
-        block = {"event": {
-            "src_ip": "10.1.0.10", "dest_ip": "1.1.1.1",
-            "alert": {"signature_id": 1000201, "signature": "CNB internal internet denied", "action": "blocked"},
-        }}
-        event = log_event("/cnb/nfw-alert", [detection, detection, block])
-        self.assertEqual(messages(event), [
-            "NFW | 로그 3건\n"
-            "탐지 SID 1000101 / CNB attacker TCP attempt | 출발지 10.8.1.10 | 목적지 10.1.0.10 | 2건\n"
-            "차단 SID 1000201 / CNB internal internet denied | 출발지 10.1.0.10 | 목적지 1.1.1.1 | 1건"
-        ])
-        self.assertEqual(len(messages(log_event("/cnb/nfw-alert", [detection]))), 1)
-        self.assertEqual(messages(log_event("/cnb/nfw-flow", [detection])), [])
+    def test_detection_alarm_reports_scenario1_and_default_drop(self):
+        detection = nfw("allowed", 1000101, "CNB attacker TCP attempt")
+        default_drop = nfw("blocked", None, "aws:alert_strict action")
+        logs = FakeLogs([detection, detection, default_drop])
+        [text] = messages(alarm_event("NetworkFirewallDetectedAlerts", "cnb-network_firewall_detected"),
+                          logs, now=1_800_000_000)
+        self.assertIn("탐지 SID 1000101 / CNB attacker TCP attempt | 출발지 10.8.1.10 | 목적지 10.1.0.10 | 2건", text)
+        self.assertIn("차단 (기본 동작) / aws:alert_strict action | 출발지 10.8.1.10 | 목적지 10.1.0.10 | 1건", text)
+        self.assertNotIn("filter", logs.queries[0]["queryString"])
 
-    def test_nfw_threshold_alarm_still_sends_on_alarm_transition(self):
-        alarm = {
-            "AlarmName": "cnb-network_firewall_blocked",
-            "Trigger": {"MetricName": "NetworkFirewallBlockedAlerts"},
-        }
-        for state, expected_count in [("ALARM", 1), ("OK", 0)]:
-            with self.subTest(state=state):
-                payload = json.dumps(dict(alarm, NewStateValue=state))
-                event = {"Records": [{"EventSource": "aws:sns", "Sns": {"Message": payload}}]}
-                self.assertEqual(len(messages(event)), expected_count)
+    def test_alarm_is_sent_even_when_log_query_fails(self):
+        for statuses in (["Failed"], ["Running"] * 10):
+            with self.subTest(statuses=statuses[0]):
+                [text] = messages(alarm_event("NetworkFirewallBlockedAlerts", "cnb-network_firewall_blocked"),
+                                  FakeLogs([], statuses), now=1_800_000_000)
+                self.assertTrue(text.startswith("CloudWatch | cnb-network_firewall_blocked | ALARM"))
+                self.assertTrue(text.endswith("상세 로그 조회 실패. CloudWatch Logs에서 직접 확인하세요."))
+
+    def test_only_alarm_transitions_are_sent(self):
+        self.assertEqual(messages(alarm_event("WafBlockedRequests", "cnb-waf_blocked", "OK"), FakeLogs([])), [])
+        self.assertEqual(messages({"awslogs": {"data": ""}}, FakeLogs([])), [])
 
     @patch.dict(os.environ, SLACK_WEBHOOK_PARAMETER_NAME="/test/slack")
     @patch("urllib.request.build_opener")
@@ -74,6 +99,10 @@ class SlackNotificationsTest(unittest.TestCase):
         send.return_value.__enter__.return_value.read.return_value = b"ok"
         event = {"source": "aws.guardduty", "detail": {"title": "[SAMPLE] Test", "severity": 8}}
         self.assertEqual(send_slack_notifications(event, None), {"sent": 1})
-        aws_client.assert_called_once_with("ssm")
+        aws_client.assert_any_call("ssm")
         read_parameter.assert_called_once_with(Name="/test/slack", WithDecryption=True)
         self.assertIn("[SAMPLE] Test", json.loads(send.call_args.args[0].data)["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()

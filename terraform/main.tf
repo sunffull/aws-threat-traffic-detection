@@ -112,6 +112,6 @@ module "alerting" {
   aws_region                             = var.aws_region
   kms_key_arn                            = aws_kms_key.customer_managed.arn
   security_alarm_topic_arn               = module.security_monitoring.security_alarm_topic_arn
-  blocked_log_patterns                   = module.security_monitoring.blocked_log_patterns
+  alarm_log_groups                       = module.security_monitoring.alarm_log_groups
   log_groups                             = module.logging.log_groups
 }

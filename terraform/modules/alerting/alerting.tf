@@ -44,7 +44,7 @@ resource "aws_iam_role_policy" "security_notifications" {
       },
       {
         Effect   = "Allow"
-        Action   = ["kms:Encrypt", "kms:GenerateDataKey*", "kms:Describe*"]
+        Action   = ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey*", "kms:Describe*"]
         Resource = var.kms_key_arn
         Condition = {
           StringEquals = {
@@ -56,6 +56,19 @@ resource "aws_iam_role_policy" "security_notifications" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
         Resource = "arn:${data.aws_partition.security_notifications.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.security_notifications[0].account_id}:parameter/${trimprefix(var.slack_webhook_parameter_name, "/")}"
+      },
+      {
+        Effect = "Allow"
+        Action = ["logs:StartQuery"]
+        Resource = [
+          for group in values(var.log_groups) : "${trimsuffix(group.arn, ":*")}:*"
+          if contains(values(var.alarm_log_groups), group.name)
+        ]
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:GetQueryResults"]
+        Resource = "*"
       }
     ]
   })
@@ -87,7 +100,10 @@ resource "aws_lambda_function" "security_notifications" {
   kms_key_arn = var.kms_key_arn
 
   environment {
-    variables = { SLACK_WEBHOOK_PARAMETER_NAME = var.slack_webhook_parameter_name }
+    variables = {
+      SLACK_WEBHOOK_PARAMETER_NAME = var.slack_webhook_parameter_name
+      ALARM_LOG_GROUPS             = jsonencode(var.alarm_log_groups)
+    }
   }
 
   lifecycle {
@@ -116,32 +132,4 @@ resource "aws_sns_topic_subscription" "security_alarms_lambda" {
   endpoint  = aws_lambda_function.security_notifications[0].arn
 
   depends_on = [aws_lambda_permission.security_alarms_sns]
-}
-
-locals {
-  firewall_block_log_groups = var.enable_security_notifications ? {
-    for key in keys(var.blocked_log_patterns) :
-    key => var.log_groups[key]
-  } : {}
-}
-
-resource "aws_lambda_permission" "firewall_block_logs" {
-  for_each       = local.firewall_block_log_groups
-  statement_id   = "AllowCloudWatchLogs-${each.key}"
-  action         = "lambda:InvokeFunction"
-  function_name  = aws_lambda_function.security_notifications[0].function_name
-  principal      = "logs.amazonaws.com"
-  source_arn     = "${trimsuffix(each.value.arn, ":*")}:*"
-  source_account = split(":", each.value.arn)[4]
-}
-
-resource "aws_cloudwatch_log_subscription_filter" "firewall_block_logs" {
-  for_each = local.firewall_block_log_groups
-
-  name            = "${local.security_notification_name}-${each.key}"
-  log_group_name  = each.value.name
-  filter_pattern  = var.blocked_log_patterns[each.key]
-  destination_arn = aws_lambda_function.security_notifications[0].arn
-
-  depends_on = [aws_lambda_permission.firewall_block_logs]
 }

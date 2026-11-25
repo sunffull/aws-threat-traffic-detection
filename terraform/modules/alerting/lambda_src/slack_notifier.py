@@ -1,12 +1,15 @@
-import base64
-import gzip
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from collections import Counter
 from html import escape
 from urllib.parse import urlsplit
+
+QUERY_WINDOW_SECONDS = 300
+QUERY_SAMPLE_LIMIT = 200
+QUERY_POLL_SECONDS = 10
 
 
 def display(value, limit=100):
@@ -45,42 +48,64 @@ def network_firewall_detail(log):
     if not alert:
         return None
     action = "차단" if alert.get("action") == "blocked" else "탐지"
-    rule = f"{action} SID {alert.get('signature_id') or '미상'}"
+    rule = f"{action} SID {alert['signature_id']}" if alert.get("signature_id") else f"{action} (기본 동작)"
     return rule, alert.get("signature"), event.get("src_ip"), event.get("dest_ip")
 
 
-def firewall_messages(data):
-    batch = json.loads(gzip.decompress(base64.b64decode(data)))
-    if batch.get("messageType") != "DATA_MESSAGE":
-        return []
-    group = batch["logGroup"]
-    if group.startswith("aws-waf-logs-"):
-        get_detail, heading, target_label = waf_block_detail, "WAF | 차단 로그", "경로"
-    elif group.endswith("/nfw-alert"):
-        get_detail, heading, target_label = network_firewall_detail, "NFW | 로그", "목적지"
-    else:
-        return []
+def recent_logs(logs_client, log_group, is_waf, now):
+    block_filter = '| filter action = "BLOCK" ' if is_waf else ""
+    query_id = logs_client.start_query(
+        logGroupName=log_group,
+        startTime=int(now) - QUERY_WINDOW_SECONDS,
+        endTime=int(now),
+        queryString=f"fields @message {block_filter}| sort @timestamp desc | limit {QUERY_SAMPLE_LIMIT}",
+    )["queryId"]
+    for _ in range(QUERY_POLL_SECONDS):
+        time.sleep(1)
+        result = logs_client.get_query_results(queryId=query_id)
+        if result["status"] == "Complete":
+            return [
+                json.loads(field["value"])
+                for row in result["results"] for field in row if field["field"] == "@message"
+            ]
+        if result["status"] not in ("Scheduled", "Running"):
+            break
+    raise RuntimeError("Logs Insights query did not complete")
 
-    counts = Counter()
-    for record in batch["logEvents"]:
-        detail = get_detail(json.loads(record["message"]))
-        if detail:
-            counts[detail] += 1
 
+def log_summary(logs_client, log_group, now):
+    is_waf = log_group.startswith("aws-waf-logs-")
+    get_detail = waf_block_detail if is_waf else network_firewall_detail
+    logs = recent_logs(logs_client, log_group, is_waf, now)
+    counts = Counter(detail for detail in map(get_detail, logs) if detail)
     if not counts:
-        return []
-    lines = [f"{heading} {counts.total()}건"]
+        return "최근 5분 로그에서 차단·탐지 기록을 찾지 못했습니다."
+    lines = [f"최근 5분 상위 조합 (표본 {counts.total()}건)"]
     for (rule, rule_name, ip, target), count in counts.most_common(5):
         label = f"{display(rule)} / {display(rule_name)}" if rule_name else display(rule)
-        lines.append(f"{label} | 출발지 {display(ip)} | {target_label} {display(target, 120)} | {count}건")
+        lines.append(f"{label} | 출발지 {display(ip)} | {'경로' if is_waf else '목적지'} {display(target, 120)} | {count}건")
     if len(counts) > 5:
         lines.append(f"그 외 {len(counts) - 5}개 조합")
-    return ["\n".join(lines)]
+    return "\n".join(lines)
 
 
-def messages(event):
-    if "awslogs" in event:
-        return firewall_messages(event["awslogs"]["data"])
+def alarm_message(alarm, logs_client, now):
+    text = (
+        f"CloudWatch | {alarm['AlarmName']} | {alarm.get('NewStateValue', '?')}\n"
+        f"{alarm.get('NewStateReason', '')}"
+    )
+    log_groups = json.loads(os.environ.get("ALARM_LOG_GROUPS") or "{}")
+    log_group = log_groups.get((alarm.get("Trigger") or {}).get("MetricName"))
+    if not log_group:
+        return text
+    try:
+        detail = log_summary(logs_client, log_group, now)
+    except Exception:
+        detail = "상세 로그 조회 실패. CloudWatch Logs에서 직접 확인하세요."
+    return f"{text}\n{detail}"
+
+
+def messages(event, logs_client=None, now=None):
     if event.get("source") == "aws.guardduty":
         item = event["detail"]
         action = item.get("service", {}).get("action", {})
@@ -105,15 +130,8 @@ def messages(event):
             alarm = json.loads(raw)
         except ValueError:
             continue
-        if isinstance(alarm, dict) and alarm.get("AlarmName"):
-            trigger = alarm.get("Trigger") or {}
-            if trigger.get("MetricName") == "NetworkFirewallBlockedAlerts" and alarm.get("NewStateValue") != "ALARM":
-                continue
-            result.append(
-                f"CloudWatch | {alarm['AlarmName']} | "
-                f"{alarm.get('NewStateValue', '?')}\n"
-                f"{alarm.get('NewStateReason', '')}"
-            )
+        if isinstance(alarm, dict) and alarm.get("AlarmName") and alarm.get("NewStateValue") == "ALARM":
+            result.append(alarm_message(alarm, logs_client, now or time.time()))
     return result
 
 
@@ -123,10 +141,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def send_slack_notifications(event, context):
-    pending = messages(event)
+    import boto3
+
+    pending = messages(event, boto3.client("logs"))
     if not pending:
         return {"sent": 0}
-    import boto3
 
     parameter = boto3.client("ssm").get_parameter(
         Name=os.environ["SLACK_WEBHOOK_PARAMETER_NAME"],

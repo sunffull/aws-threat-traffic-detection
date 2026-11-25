@@ -14,7 +14,7 @@ variable "security_alarm_topic_arn" {
   type = string
 }
 
-variable "blocked_log_patterns" {
+variable "alarm_log_groups" {
   type = map(string)
 }
 

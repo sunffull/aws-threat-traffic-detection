@@ -3,10 +3,10 @@ output "security_alarm_topic_arn" {
   value       = aws_sns_topic.security_alarms.arn
 }
 
-output "blocked_log_patterns" {
-  description = "알림 Lambda에 전달할 로그 필터"
+output "alarm_log_groups" {
+  description = "차단·탐지 알람 지표 이름별 원본 로그 그룹 이름"
   value = {
-    network_firewall_alert   = "{ (${local.network_firewall_block_condition}) || ($.event.alert.signature_id = 1000101) }"
-    web_application_firewall = "{ $.action = \"BLOCK\" }"
+    for key in keys(local.blocked_metrics) :
+    local.request_metrics[key].name => var.log_groups[local.request_metrics[key].log_group].name
   }
 }
