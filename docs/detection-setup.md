@@ -24,7 +24,7 @@ PR의 최신 커밋에서 Terraform CI와 Checkov 결과를 확인한다. 3.7의
 
 ## 알림 연동
 
-GuardDuty 알림은 `module.alerting.lambda_arn`으로 연결한다. 승민이 등록한 SSM SecureString의 이름을 `slack_webhook_parameter_name`에 지정한다. NFW 차단 로그와 시나리오 1 탐지 로그(SID 1000101)는 룰과 출발지·목적지 IP를 Slack에 표시한다. NFW 임계치 알림은 `enable_notification_alarm_subscription = true`로 기존 SNS 토픽을 구독한다.
+GuardDuty 알림은 `module.alerting.lambda_arn`으로 연결한다. 승민이 등록한 SSM SecureString의 이름을 `slack_webhook_parameter_name`에 지정한다. WAF 차단, NFW 차단, NFW 탐지(SID 1000101 등 alert 전용 룰)는 3.2 알람이 ALARM으로 바뀔 때 1건씩 Slack에 보내고, Lambda가 최근 5분 로그를 조회해 룰과 출발지·목적지를 붙인다. 알람 연결은 `enable_notification_alarm_subscription = true`로 기존 SNS 토픽을 구독한다.
 
 탐지 모듈은 EventBridge 규칙, Lambda 대상, 호출 권한을 정의한다. Lambda의 GuardDuty 이벤트 처리와 Slack 전송은 4.3에서 구성한다. Lambda는 EventBridge 이벤트의 `detail`을 읽는다.
 
