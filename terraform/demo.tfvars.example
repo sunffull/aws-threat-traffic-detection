@@ -1,0 +1,16 @@
+enable_guardduty       = true
+enable_securityhub     = true
+enable_access_analyzer = true
+
+enable_security_notifications          = true
+slack_webhook_parameter_name           = "/cnb/slack-webhook-url"
+enable_notification_alarm_subscription = true
+
+web_server_ami_id   = ""
+s3_read_object_arns = []
+
+enable_firewall_detection_rules = false
+enable_web_acl_association      = false
+
+install_mode    = false
+scenario7_route = false
