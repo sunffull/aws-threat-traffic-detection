@@ -5,27 +5,27 @@ locals {
 
   private_2a_ingress_rules = merge(
     {
-      IA01 = {
-        rule_number = 100
-        protocol    = "tcp"
-        from_port   = 80
-        to_port     = 80
-        cidr_block  = var.vpn_client_cidr_block
-        enabled     = true
-      }
       IA02 = {
-        rule_number = 110
+        rule_number = 100
         protocol    = "tcp"
         from_port   = 22
         to_port     = 22
         cidr_block  = cidrsubnet(var.vpn_client_cidr_block, 8, 0)
         enabled     = true
       }
-      IA03 = {
+      IA11 = {
+        rule_number = 110
+        protocol    = "tcp"
+        from_port   = 443
+        to_port     = 443
+        cidr_block  = var.vpn_client_cidr_block
+        enabled     = true
+      }
+      IA12 = {
         rule_number = 120
         protocol    = "tcp"
-        from_port   = 80
-        to_port     = 80
+        from_port   = 443
+        to_port     = 443
         cidr_block  = aws_subnet.private_2c.cidr_block
         enabled     = true
       }
@@ -98,39 +98,39 @@ locals {
   )
 
   private_2c_ingress_rules = {
-    IC01 = {
-      rule_number = 100
-      protocol    = "tcp"
-      from_port   = 80
-      to_port     = 80
-      cidr_block  = var.vpn_client_cidr_block
-      enabled     = true
-    }
     IC02 = {
-      rule_number = 110
+      rule_number = 100
       protocol    = "tcp"
       from_port   = 1024
       to_port     = 65535
       cidr_block  = aws_subnet.private_2a.cidr_block
+      enabled     = true
+    }
+    IC05 = {
+      rule_number = 110
+      protocol    = "tcp"
+      from_port   = 443
+      to_port     = 443
+      cidr_block  = var.vpn_client_cidr_block
       enabled     = true
     }
   }
 
   private_2c_egress_rules = {
-    IC03 = {
-      rule_number = 100
-      protocol    = "tcp"
-      from_port   = 80
-      to_port     = 80
-      cidr_block  = aws_subnet.private_2a.cidr_block
-      enabled     = true
-    }
     IC04 = {
-      rule_number = 110
+      rule_number = 100
       protocol    = "tcp"
       from_port   = 1024
       to_port     = 65535
       cidr_block  = var.vpn_client_cidr_block
+      enabled     = true
+    }
+    IC06 = {
+      rule_number = 110
+      protocol    = "tcp"
+      from_port   = 443
+      to_port     = 443
+      cidr_block  = aws_subnet.private_2a.cidr_block
       enabled     = true
     }
   }

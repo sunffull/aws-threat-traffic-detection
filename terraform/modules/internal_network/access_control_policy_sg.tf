@@ -24,19 +24,17 @@ resource "aws_security_group" "web_server" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_http" {
-  #checkov:skip=CKV_AWS_260: HTTP 인바운드는 ALB 보안 그룹으로 제한되어 있으나 Checkov에서 referenced_security_group_id를 인식하지 못해 오탐 발생.
-
+resource "aws_vpc_security_group_ingress_rule" "web_server_sg_ingress_https" {
   security_group_id = aws_security_group.web_server.id
-  description       = "HTTP from ALB"
+  description       = "HTTPS from ALB"
 
   referenced_security_group_id = aws_security_group.web_server_alb.id
   ip_protocol                  = "tcp"
-  from_port                    = 80
-  to_port                      = 80
+  from_port                    = 443
+  to_port                      = 443
 
   tags = {
-    Name = "internal-web-server-sg-ingress-http"
+    Name = "internal-web-server-sg-ingress-https"
   }
 }
 
@@ -99,30 +97,30 @@ resource "aws_security_group" "web_server_alb" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_http" {
+resource "aws_vpc_security_group_ingress_rule" "web_server_alb_sg_ingress_https" {
   security_group_id = aws_security_group.web_server_alb.id
-  description       = "HTTP from VPN clients"
+  description       = "HTTPS from VPN clients"
 
   cidr_ipv4   = var.vpn_client_cidr_block
   ip_protocol = "tcp"
-  from_port   = 80
-  to_port     = 80
+  from_port   = 443
+  to_port     = 443
 
   tags = {
-    Name = "internal-web-server-alb-sg-ingress-http"
+    Name = "internal-web-server-alb-sg-ingress-https"
   }
 }
 
-resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_http" {
+resource "aws_vpc_security_group_egress_rule" "web_server_alb_sg_egress_https" {
   security_group_id = aws_security_group.web_server_alb.id
-  description       = "HTTP to web server"
+  description       = "HTTPS to web server"
 
   referenced_security_group_id = aws_security_group.web_server.id
   ip_protocol                  = "tcp"
-  from_port                    = 80
-  to_port                      = 80
+  from_port                    = 443
+  to_port                      = 443
 
   tags = {
-    Name = "internal-web-server-alb-sg-egress-http"
+    Name = "internal-web-server-alb-sg-egress-https"
   }
 }

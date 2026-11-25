@@ -1,7 +1,7 @@
-# 정책표 NF04·NF05: 검사망의 기본 통행은 탐지 그룹 연결 여부와 관계없이 유지한다.
+# 정책표 NF04·NF10: 검사망의 기본 통행은 탐지 그룹 연결 여부와 관계없이 유지한다.
 # 초기 TCP 패킷부터 허용하기 위해 flow:established 조건을 붙이지 않는다.
 pass tcp $ADMIN_NET any -> $WEB_NET 22 (msg:"CNB admin SSH allow"; sid:1000102; rev:1;)
-pass tcp $VPN_NET any -> $INTERNAL_NET 80 (msg:"CNB VPN HTTP allow"; sid:1000103; rev:1;)
+pass tcp $VPN_NET any -> $INTERNAL_NET 443 (msg:"CNB VPN HTTPS allow"; sid:1000104; rev:1;)
 %{ if install_mode ~}
 # 정책표 NF06·NF07: 설치 모드에서만 추가하며 scenario7_route와 연동하지 않는다.
 pass tcp $WEB_NET any -> $INTERNET_NET 80 (msg:"CNB temporary HTTP install"; sid:1000801; rev:1;)
