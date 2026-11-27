@@ -91,8 +91,8 @@ resource "aws_lambda_function" "security_notifications" {
   count            = var.enable_security_notifications ? 1 : 0
   function_name    = local.security_notification_name
   role             = aws_iam_role.security_notifications[0].arn
-  runtime          = "python3.13"
-  handler          = "slack_notifier.send_slack_notifications"
+  runtime          = "python3.14"
+  handler          = "slack_notifier.lambda_handler"
   timeout          = 20
   filename         = data.archive_file.security_notifications[0].output_path
   source_code_hash = data.archive_file.security_notifications[0].output_base64sha256
