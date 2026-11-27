@@ -81,7 +81,7 @@ variable "enable_security_notifications" {
 variable "slack_webhook_parameter_name" {
   description = "Slack 웹훅을 저장한 SSM SecureString 파라미터 이름"
   type        = string
-  default     = ""
+  default     = "/cnb/slack-webhook-url"
 }
 
 variable "enable_notification_alarm_subscription" {
