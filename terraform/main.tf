@@ -8,9 +8,7 @@ module "demilitarized_zone" {
   web_server_subnet_cidr_block = module.internal_network.web_server_subnet_cidr_block
   install_mode                 = var.install_mode
 
-  vpn_certificate_bucket_name = "" # TODO: 인증서 보관 버킷명 적용 필요함.
-  vpn_certificate_prefix      = "" # TODO: 버킷 내 인증서 경로 적용 필요함.
-  kms_key_arn                 = aws_kms_key.customer_managed.arn
+  kms_key_arn = aws_kms_key.customer_managed.arn
 }
 
 module "internal_network" {
