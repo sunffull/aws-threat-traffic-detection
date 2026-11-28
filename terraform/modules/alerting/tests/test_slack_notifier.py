@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lambda_src"))
 import slack_notifier
-from slack_notifier import messages, send_slack_notifications
+from slack_notifier import build_slack_messages, lambda_handler
 
 NFW_GROUP = "/cnb/nfw-alert"
 WAF_GROUP = "aws-waf-logs-cnb"
@@ -58,7 +58,9 @@ class SlackNotificationsTest(unittest.TestCase):
             "httpRequest": {"clientIp": "192.0.2.10", "uri": "/customers?id=1", "args": "private"},
         }
         logs = FakeLogs([request])
-        [text] = messages(alarm_event("WafBlockedRequests", "cnb-waf_blocked"), logs, now=1_800_000_000)
+        [text] = build_slack_messages(
+            alarm_event("WafBlockedRequests", "cnb-waf_blocked"), logs, now=1_800_000_000,
+        )
         self.assertEqual(text, "CloudWatch | cnb-waf_blocked | ALARM\nThreshold Crossed\n"
                                "최근 5분 상위 조합 (표본 1건)\n"
                                "common / SizeLimit | 출발지 192.0.2.10 | 경로 /customers | 1건")
@@ -70,8 +72,10 @@ class SlackNotificationsTest(unittest.TestCase):
         detection = nfw("allowed", 1000101, "CNB attacker TCP attempt")
         default_drop = nfw("blocked", None, "aws:alert_strict action")
         logs = FakeLogs([detection, detection, default_drop])
-        [text] = messages(alarm_event("NetworkFirewallDetectedAlerts", "cnb-network_firewall_detected"),
-                          logs, now=1_800_000_000)
+        [text] = build_slack_messages(
+            alarm_event("NetworkFirewallDetectedAlerts", "cnb-network_firewall_detected"),
+            logs, now=1_800_000_000,
+        )
         self.assertIn("탐지 SID 1000101 / CNB attacker TCP attempt | 출발지 10.8.1.10 | 목적지 10.1.0.10 | 2건", text)
         self.assertIn("차단 (기본 동작) / aws:alert_strict action | 출발지 10.8.1.10 | 목적지 10.1.0.10 | 1건", text)
         self.assertNotIn("filter", logs.queries[0]["queryString"])
@@ -79,14 +83,28 @@ class SlackNotificationsTest(unittest.TestCase):
     def test_alarm_is_sent_even_when_log_query_fails(self):
         for statuses in (["Failed"], ["Running"] * 10):
             with self.subTest(statuses=statuses[0]):
-                [text] = messages(alarm_event("NetworkFirewallBlockedAlerts", "cnb-network_firewall_blocked"),
-                                  FakeLogs([], statuses), now=1_800_000_000)
+                [text] = build_slack_messages(
+                    alarm_event("NetworkFirewallBlockedAlerts", "cnb-network_firewall_blocked"),
+                    FakeLogs([], statuses), now=1_800_000_000,
+                )
                 self.assertTrue(text.startswith("CloudWatch | cnb-network_firewall_blocked | ALARM"))
                 self.assertTrue(text.endswith("상세 로그 조회 실패. CloudWatch Logs에서 직접 확인하세요."))
 
+    @patch("boto3.client", side_effect=RuntimeError("Logs client unavailable"))
+    def test_alarm_keeps_reason_when_logs_client_creation_fails(self, create_client):
+        event = alarm_event("WafBlockedRequests", "cnb-waf_blocked")
+        [message] = build_slack_messages(event)
+        create_client.assert_called_once_with("logs")
+        self.assertEqual(
+            message,
+            "CloudWatch | cnb-waf_blocked | ALARM\nThreshold Crossed\n"
+            "상세 로그 조회 실패. CloudWatch Logs에서 직접 확인하세요.",
+        )
+
     def test_only_alarm_transitions_are_sent(self):
-        self.assertEqual(messages(alarm_event("WafBlockedRequests", "cnb-waf_blocked", "OK"), FakeLogs([])), [])
-        self.assertEqual(messages({"awslogs": {"data": ""}}, FakeLogs([])), [])
+        event = alarm_event("WafBlockedRequests", "cnb-waf_blocked", "OK")
+        self.assertEqual(build_slack_messages(event, FakeLogs([])), [])
+        self.assertEqual(build_slack_messages({"awslogs": {"data": ""}}, FakeLogs([])), [])
 
     @patch.dict(os.environ, SLACK_WEBHOOK_PARAMETER_NAME="/test/slack")
     @patch("urllib.request.build_opener")
@@ -98,9 +116,10 @@ class SlackNotificationsTest(unittest.TestCase):
         send = build_opener.return_value.open
         send.return_value.__enter__.return_value.read.return_value = b"ok"
         event = {"source": "aws.guardduty", "detail": {"title": "[SAMPLE] Test", "severity": 8}}
-        self.assertEqual(send_slack_notifications(event, None), {"sent": 1})
-        aws_client.assert_any_call("ssm")
+        self.assertEqual(lambda_handler(event, None), {"sent": 1})
+        aws_client.assert_called_once_with("ssm")
         read_parameter.assert_called_once_with(Name="/test/slack", WithDecryption=True)
+        send.assert_called_once()
         self.assertIn("[SAMPLE] Test", json.loads(send.call_args.args[0].data)["text"])
 
 
