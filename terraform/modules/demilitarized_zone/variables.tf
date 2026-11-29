@@ -30,18 +30,6 @@ variable "vpn_client_cidr_block" {
   default     = "10.8.0.0/16"
 }
 
-variable "vpn_certificate_bucket_name" {
-  description = "VPN 서버 인증서를 읽을 S3 버킷 이름"
-  type        = string
-  nullable    = false
-}
-
-variable "vpn_certificate_prefix" {
-  description = "VPN 서버 인증서가 저장될 S3 경로 접두사 (앞뒤 / 제외, 예: vpn/server)"
-  type        = string
-  nullable    = false
-}
-
 variable "kms_key_arn" {
   description = "EBS 루트 볼륨 암호화에 쓸 고객 관리형 키 ARN"
   type        = string
