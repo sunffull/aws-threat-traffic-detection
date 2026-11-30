@@ -18,69 +18,57 @@
 | `branding/` | DVWA와 같은 상대경로의 교체 파일. 원본은 고치지 않고 덮어씀 |
 | `cnb_seed.sql` | 합성 고객 데이터(S등급). `gen_seed.py`로 생성 |
 | `build_web_ami.sh` | 골든 AMI 빌드 EC2의 user-data. 패키지·DVWA 설치와 정리 뒤 스스로 종료 |
+| `build_golden_ami.sh` | 골든 AMI 빌드 실행 스크립트(승민 PC). 빌드 EC2 생성부터 AMI 생성·정리·tfvars 반영까지 한 번에 |
 
 DVWA는 커밋 `a1978a2fed195acd093010af6395f86a281537ca`에 고정합니다. `branding/`의 PHP 파일은 이 커밋의 원본을 바탕으로 만들었으므로 다른 커밋을 쓰면 화면이 깨질 수 있습니다.
 
 ## 0. 골든 AMI 빌드 (승민 PC Git Bash, 예행 전 1회)
 
-빌드 EC2는 계정 기본 VPC에 띄우고, 인바운드 규칙이 없는 전용 SG(아웃바운드 80·443만), 키 페어와 IAM 역할 없이, IMDSv2만 쓰도록 만듭니다. 계정 가드레일(`cnb-guardrails`)이 시작할 때 공인 IP를 자동으로 붙이는 것을 막으므로, 공인 IP 없이 띄운 뒤 EIP를 붙이고 빌드가 끝나면 바로 해제합니다. 저장소 루트에서 같은 터미널로 실행합니다. 예상 요금은 빌드 1회 100원 안팎, 스냅샷 보관 월 600원 안팎입니다.
+AMI(Amazon Machine Image)는 EC2를 띄울 때 쓰는 디스크 이미지이고, 골든 AMI는 필요한 패키지를 미리 설치해 둔 우리 전용 AMI입니다. `build_golden_ami.sh` 하나가 빌드 전체를 실행하고, 마지막에 AMI ID를 출력합니다. tfvars 경로를 함께 주면 그 파일의 `web_server_ami_id`도 바꿔 줍니다.
 
 ```bash
-export AWS_DEFAULT_REGION=ap-northeast-2
-file scripts/web/build_web_ami.sh
-VPC_ID=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query "Vpcs[0].VpcId" --output text)
-SUBNET_ID=$(aws ec2 describe-subnets --filters Name=vpc-id,Values=$VPC_ID Name=default-for-az,Values=true Name=availability-zone,Values=ap-northeast-2a --query "Subnets[0].SubnetId" --output text)
-BASE_AMI=$(aws ec2 describe-images --owners 099720109477 --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-resolute-26.04-amd64-server-20261028" --query "Images[0].ImageId" --output text)
-echo "$VPC_ID $SUBNET_ID $BASE_AMI"
+aws login
+bash scripts/web/build_golden_ami.sh ~/cnb-demo.tfvars
 ```
 
-`file` 결과에 `CRLF`가 없고, 마지막 줄에 `None`이 없어야 합니다.
+tfvars를 바꾸지 않으려면 경로 없이 `bash scripts/web/build_golden_ami.sh`로 실행하고, 마지막 줄의 AMI ID를 직접 옮겨 적습니다. 전체 25~50분이 걸리며 요금은 빌드 1회 100원 안팎, AMI 스냅샷 보관 월 600원 안팎입니다.
 
-```bash
-SG_ID=$(aws ec2 create-security-group --group-name cnb-web-ami-build --description "CNB web AMI build, no inbound" --vpc-id "$VPC_ID" --query GroupId --output text)
-aws ec2 revoke-security-group-egress --group-id "$SG_ID" --ip-permissions '[{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}]}]'
-aws ec2 authorize-security-group-egress --group-id "$SG_ID" --ip-permissions '[{"IpProtocol":"tcp","FromPort":80,"ToPort":80,"IpRanges":[{"CidrIp":"0.0.0.0/0"}]},{"IpProtocol":"tcp","FromPort":443,"ToPort":443,"IpRanges":[{"CidrIp":"0.0.0.0/0"}]}]'
+스크립트가 하는 일은 아래와 같습니다. 단계마다 시각과 결과를 출력합니다.
+
+| 단계 | 내용 |
+|---|---|
+| 사전 확인 | `build_web_ami.sh` 줄바꿈이 LF인지, AWS 세션, tfvars에 `web_server_ami_id` 줄이 있는지, 이전 빌드 SG가 남아 있지 않은지 |
+| 조회 | 계정 기본 VPC, 2a 기본 서브넷, Ubuntu 26.04 `20261028` 공식 AMI |
+| 빌드 SG | `cnb-web-ami-build`. 인바운드 없음, 아웃바운드 80·443만 |
+| 빌드 EC2 | t3.medium, 키 페어·IAM 역할 없음, IMDSv2만, 루트 볼륨은 AWS 관리형 키(`alias/aws/ebs`)로 암호화, user-data는 `build_web_ami.sh` |
+| EIP | 계정 가드레일(`cnb-guardrails`)이 시작할 때 공인 IP 자동 할당을 막으므로, 공인 IP 없이 시작한 뒤 EIP를 연결 |
+| 대기 | 설치가 끝나면 EC2가 스스로 종료. 최대 40분 기다리고 콘솔 출력에서 `CNB_AMI_BUILD_OK` 확인 |
+| EIP 해제 | 빌드 EC2의 인터넷 연결 종료 |
+| AMI 생성 | `cnb-web-golden-<날짜>`. available·비공개·암호화를 확인 |
+| tfvars 반영 | 경로를 준 경우 `web_server_ami_id = "ami-…"`로 바꿈 |
+| 정리 | 성공·실패와 상관없이 EIP 해제, 빌드 EC2 삭제, 빌드 SG 삭제, 남은 리소스 확인 |
+
+정상이면 마지막 두 줄이 아래처럼 나옵니다.
+
+```
+[hh:mm:ss] 빌드 리소스 정리 확인(남은 EC2·EIP·SG 없음)
+
+GOLDEN_AMI=ami-…
 ```
 
-```bash
-BUILD_ID=$(aws ec2 run-instances --image-id "$BASE_AMI" --instance-type t3.medium --subnet-id "$SUBNET_ID" --security-group-ids "$SG_ID" --no-associate-public-ip-address --instance-initiated-shutdown-behavior stop --credit-specification CpuCredits=standard --metadata-options HttpTokens=required,HttpEndpoint=enabled --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"Encrypted":true,"VolumeType":"gp3","DeleteOnTermination":true}}]' --user-data file://scripts/web/build_web_ami.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=cnb-web-ami-build}]' 'ResourceType=volume,Tags=[{Key=Name,Value=cnb-web-ami-build-root}]' --query "Instances[0].InstanceId" --output text)
-aws ec2 wait instance-running --instance-ids "$BUILD_ID"
-ALLOC_ID=$(aws ec2 allocate-address --domain vpc --tag-specifications 'ResourceType=elastic-ip,Tags=[{Key=Name,Value=cnb-web-ami-build}]' --query AllocationId --output text)
-aws ec2 associate-address --instance-id "$BUILD_ID" --allocation-id "$ALLOC_ID"
-echo "$BUILD_ID $ALLOC_ID $SG_ID"
-```
+AMI는 Terraform 밖에서 만들고 AWS 관리형 키로 암호화하므로 `terraform destroy`를 해도 남고, 예행과 시연일에 그대로 재사용합니다. 3.3 고객 관리형 키는 destroy 때 삭제 대기에 들어가므로 AMI에 쓰지 않습니다. `build_web_ami.sh`가 바뀌었을 때만 다시 빌드하고, 이전 AMI는 아래 명령으로 지웁니다.
 
-마지막 줄의 ID 세 개를 메모합니다. 루트 볼륨은 계정의 EBS 기본 키(`alias/aws/ebs`)로 암호화되므로 AMI도 같은 키를 씁니다. 3.3 고객 관리형 키는 destroy 때 삭제 대기에 들어가므로 AMI에 쓰지 않습니다.
+**실패했을 때** — 스크립트가 `[실패]` 줄과 빌드 EC2 콘솔 출력 마지막 40줄을 보여 주고 빌드 리소스를 정리한 뒤 멈춥니다.
 
-빌드가 끝나면 서버가 스스로 종료합니다. 아래 `grep` 결과가 1 이상이어야 성공입니다.
+| 메시지 | 조치 |
+|---|---|
+| 줄바꿈이 CRLF | 안내된 `sed` 명령으로 LF로 바꾼 뒤 다시 실행(커밋하지 않음) |
+| AWS 세션이 없음 | `aws login` 후 다시 실행 |
+| 이전 빌드 SG가 남아 있음 | `aws ec2 delete-security-group --group-id <ID>` 후 다시 실행 |
+| 빌드 스크립트가 끝까지 실행되지 않음 | 콘솔 출력에서 실패한 줄 확인. `snap … hold`, `cloud-init clean --machine-id`처럼 26.04에서 옵션이 다르면 `build_web_ami.sh`에서 해당 줄을 고친 뒤 다시 실행 |
+| `[주의] 빌드 리소스가 남아 있습니다` | 표시된 ID를 콘솔이나 CLI로 지움 |
 
-```bash
-aws ec2 wait instance-stopped --instance-ids "$BUILD_ID" || aws ec2 wait instance-stopped --instance-ids "$BUILD_ID"
-aws ec2 get-console-output --instance-id "$BUILD_ID" --latest --output text | grep -c CNB_AMI_BUILD_OK
-aws ec2 disassociate-address --association-id "$(aws ec2 describe-addresses --allocation-ids "$ALLOC_ID" --query "Addresses[0].AssociationId" --output text)"
-aws ec2 release-address --allocation-id "$ALLOC_ID"
-```
-
-waiter가 20분 안에 끝나지 않거나 `grep` 결과가 0이면 `aws ec2 get-console-output --instance-id "$BUILD_ID" --latest --output text | tail -40`으로 실패한 줄을 확인합니다. 다시 빌드할 때는 EIP를 해제하고 인스턴스를 terminate한 뒤 위 run-instances부터 실행합니다.
-
-```bash
-GOLDEN_AMI=$(aws ec2 create-image --instance-id "$BUILD_ID" --name "cnb-web-golden-$(date +%Y%m%d-%H%M)" --description "CNB web base: apache php mariadb DVWA a1978a2, no data" --tag-specifications 'ResourceType=image,Tags=[{Key=Name,Value=cnb-web-golden}]' 'ResourceType=snapshot,Tags=[{Key=Name,Value=cnb-web-golden}]' --query ImageId --output text)
-aws ec2 wait image-available --image-ids "$GOLDEN_AMI" || aws ec2 wait image-available --image-ids "$GOLDEN_AMI"
-aws ec2 describe-images --image-ids "$GOLDEN_AMI" --query "Images[0].{state:State,public:Public,encrypted:BlockDeviceMappings[0].Ebs.Encrypted}"
-printf 'GOLDEN_AMI=%s\n' "$GOLDEN_AMI"
-```
-
-`state`가 `available`, `public`이 `false`, `encrypted`가 `true`여야 합니다. AMI ID는 시연일 tfvars의 `web_server_ami_id`에만 적습니다.
-
-```bash
-aws ec2 terminate-instances --instance-ids "$BUILD_ID"
-aws ec2 wait instance-terminated --instance-ids "$BUILD_ID"
-aws ec2 delete-security-group --group-id "$SG_ID"
-aws ec2 describe-instances --filters Name=tag:Name,Values=cnb-web-ami-build Name=instance-state-name,Values=pending,running,stopping,stopped --query "Reservations[].Instances[].InstanceId" --output text
-aws ec2 describe-addresses --filters Name=tag:Name,Values=cnb-web-ami-build --query "Addresses[].AllocationId" --output text
-```
-
-마지막 두 줄이 빈 줄이어야 빌드 리소스가 모두 정리된 것입니다. AMI와 스냅샷은 5.3에서 지웁니다.
+AMI와 스냅샷은 5.3 정리 때 지웁니다.
 
 ```bash
 aws ec2 deregister-image --image-id "<GOLDEN_AMI>"
