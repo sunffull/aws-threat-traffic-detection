@@ -81,6 +81,12 @@ variable "waf_login_rate_limit" {
   }
 }
 
+variable "enable_web_acl_association" {
+  description = "Web ACL을 내부 ALB에 연결할지 여부. 기본은 연결, 시나리오3 적용 전(Before) 화면 확보 때만 false"
+  type        = bool
+  default     = true
+}
+
 variable "waf_rule_action_mode" {
   description = "Core rule set·SQL database·로그인 속도 제한 룰의 처리 방식. COUNT는 차단하지 않고 로그에만 남기는 시험 모드, BLOCK은 차단. Known bad inputs는 항상 차단"
   type        = string
@@ -90,6 +96,16 @@ variable "waf_rule_action_mode" {
     condition     = contains(["COUNT", "BLOCK"], var.waf_rule_action_mode)
     error_message = "waf_rule_action_mode는 COUNT 또는 BLOCK이어야 합니다."
   }
+}
+
+variable "waf_false_positive_rule_overrides" {
+  description = "오탐으로 확인되어 Count로 바꿀 관리형 하위 룰 이름 목록. 이름이 틀리면 AWS WAF가 오류 없이 무시함"
+  type = object({
+    common_rule_set = optional(list(string), [])
+    sql_database    = optional(list(string), [])
+  })
+  default  = {}
+  nullable = false
 }
 
 variable "waf_managed_rule_group_versions" {

@@ -22,6 +22,28 @@ variable "scenario7_route" {
   default     = false
 }
 
+variable "enable_web_acl_association" {
+  description = "Web ACL을 내부 ALB에 연결할지 여부. 기본은 연결, 시나리오3 적용 전(Before) 화면 확보 때만 false"
+  type        = bool
+  default     = true
+}
+
+variable "waf_rule_action_mode" {
+  description = "Core rule set·SQL database·로그인 속도 제한 룰의 처리 방식. COUNT로 정상 요청 오탐을 먼저 보고 BLOCK으로 전환. Known bad inputs는 항상 차단"
+  type        = string
+  default     = "BLOCK"
+}
+
+variable "waf_false_positive_rule_overrides" {
+  description = "오탐으로 확인되어 Count로 바꿀 관리형 하위 룰 이름 목록. 예행 결과는 PR로 기본값에 반영"
+  type = object({
+    common_rule_set = optional(list(string), [])
+    sql_database    = optional(list(string), [])
+  })
+  default  = {}
+  nullable = false
+}
+
 variable "enable_guardduty" {
   description = "GuardDuty 활성화 여부"
   type        = bool
@@ -58,7 +80,14 @@ variable "logging_monitoring" {
     })
     blocked_events_threshold = optional(number, 5)
   })
-  default  = {}
+  default = {
+    waf_rule_ids = {
+      common_rule_set  = "AWSManagedRulesCommonRuleSet"
+      sql_database     = "AWSManagedRulesSQLiRuleSet"
+      known_bad_inputs = "AWSManagedRulesKnownBadInputsRuleSet"
+      login_rate_limit = "login-rate-limit"
+    }
+  }
   nullable = false
 
   validation {

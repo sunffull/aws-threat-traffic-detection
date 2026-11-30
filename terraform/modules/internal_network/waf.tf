@@ -36,6 +36,18 @@ resource "aws_wafv2_web_acl" "web_acl" {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
         version     = var.waf_managed_rule_group_versions.common_rule_set
+
+        dynamic "rule_action_override" {
+          for_each = toset(var.waf_false_positive_rule_overrides.common_rule_set)
+
+          content {
+            name = rule_action_override.value
+
+            action_to_use {
+              count {}
+            }
+          }
+        }
       }
     }
 
@@ -69,6 +81,18 @@ resource "aws_wafv2_web_acl" "web_acl" {
         vendor_name = "AWS"
         name        = "AWSManagedRulesSQLiRuleSet"
         version     = var.waf_managed_rule_group_versions.sql_database
+
+        dynamic "rule_action_override" {
+          for_each = toset(var.waf_false_positive_rule_overrides.sql_database)
+
+          content {
+            name = rule_action_override.value
+
+            action_to_use {
+              count {}
+            }
+          }
+        }
       }
     }
 
@@ -179,6 +203,8 @@ resource "aws_wafv2_web_acl" "web_acl" {
 }
 
 resource "aws_wafv2_web_acl_association" "load_balancer" {
+  count = var.enable_web_acl_association ? 1 : 0
+
   resource_arn = aws_lb.web_server_alb.arn
   web_acl_arn  = aws_wafv2_web_acl.web_acl.arn
 }
