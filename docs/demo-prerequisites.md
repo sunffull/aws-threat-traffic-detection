@@ -7,7 +7,7 @@ Terraform 밖에서 미리 준비해야 하는 것과 그 절차를 한곳에 �
 | 1 | ALB용 ACM 인증서 | 계정에 없을 때 1회(만료 60일) | [alb-https-certificate.md](alb-https-certificate.md) |
 | 2 | Slack 웹훅 SSM 파라미터 | 계정에 없을 때 1회 | 이 문서 1절 |
 | 3 | 시나리오5 승인 S3 객체 | 예행 전 1회 | 이 문서 2절 |
-| 4 | 웹서버 골든 AMI | 예행 전 1회 | [scripts/web/README.md](../scripts/web/README.md) 0절 |
+| 4 | 웹서버 골든 AMI | 예행 전 1회(`build_web_ami.sh`가 바뀔 때만 다시) | [scripts/web/README.md](../scripts/web/README.md) 0절, `bash scripts/web/build_golden_ami.sh <tfvars 경로>` |
 | 5 | VPN 인증서(PKI)와 사람별 `.ovpn` | 배포 전 1회, `.ovpn`은 apply 직후 | [scripts/vpn/README.md](../scripts/vpn/README.md) 1~4절 |
 | 6 | 시연일 tfvars | 예행 전 | 이 문서 3절, [demo.tfvars.example](../terraform/demo.tfvars.example) |
 
@@ -75,7 +75,7 @@ terraform -chdir=terraform plan -var-file="$HOME/cnb-demo.tfvars"
 | `enable_security_notifications` | `true` | Slack 알림 Lambda 생성 |
 | `slack_webhook_parameter_name` | `/cnb/slack-webhook-url` | 1절에서 만든 SSM 파라미터 이름 |
 | `enable_notification_alarm_subscription` | `true` | 차단·탐지 알람 SNS를 Lambda에 연결 |
-| `web_server_ami_id` | `ami-…` | 4번 골든 AMI ID. 비우면 Ubuntu 공식 AMI로 뜨고 대비책(`install_mode`) 경로를 써야 합니다 |
+| `web_server_ami_id` | `ami-…` | 4번 골든 AMI ID. `build_golden_ami.sh`에 tfvars 경로를 주면 자동으로 채워집니다. 비우면 Ubuntu 공식 AMI로 뜨고 대비책(`install_mode`) 경로를 써야 합니다 |
 | `s3_read_object_arns` | `["arn:aws:s3:::…/approved/notice-a.txt"]` | 2절 승인 객체 ARN |
 | `enable_firewall_detection_rules` | `false` → 순서10에서 `true` | NFW 탐지 룰 그룹 연결 |
 | `enable_web_acl_association` | `false` → 순서11에서 줄 삭제 | Web ACL을 ALB에 연결(기본 `true`) |
