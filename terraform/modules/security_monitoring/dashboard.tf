@@ -15,7 +15,7 @@ resource "aws_cloudwatch_dashboard" "security" {
           width  = 12
           height = 6
           properties = {
-            title  = "서비스별 차단 건수"
+            title  = "서비스별 차단·탐지 건수"
             region = var.aws_region
             view   = "timeSeries"
             stat   = "Sum"

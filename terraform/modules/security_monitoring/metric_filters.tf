@@ -20,6 +20,11 @@ locals {
       name      = "NetworkFirewallBlockedAlerts"
       pattern   = "{ ${local.network_firewall_block_condition} }"
     }
+    network_firewall_detected = {
+      log_group = "network_firewall_alert"
+      name      = "NetworkFirewallDetectedAlerts"
+      pattern   = "{ $.event.alert.action = \"allowed\" }"
+    }
   }
 
   scenario_metrics = merge(
