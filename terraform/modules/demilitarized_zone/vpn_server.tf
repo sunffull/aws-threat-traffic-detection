@@ -19,8 +19,6 @@ resource "aws_instance" "vpn_server" {
   vpc_security_group_ids = [aws_security_group.vpn_server.id]
   iam_instance_profile   = aws_iam_instance_profile.vpn_server.name
 
-  associate_public_ip_address = false
-
   # VPN 사용자 패킷을 중계할 수 있도록 출발지/목적지 검사를 비활성화한다.
   source_dest_check = false
 
