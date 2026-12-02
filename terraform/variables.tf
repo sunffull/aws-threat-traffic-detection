@@ -62,14 +62,6 @@ variable "enable_securityhub" {
   default     = false
 }
 
-variable "notification_lambda_arn" {
-  description = "알림용 Lambda 함수 ARN"
-  type        = string
-  default     = ""
-  nullable    = false
-}
-
-
 variable "logging_monitoring" {
   description = "시나리오별 차단 규칙과 CloudWatch 알람 설정"
   type = object({
@@ -105,6 +97,24 @@ variable "s3_read_object_arns" {
 
 variable "enable_firewall_detection_rules" {
   description = "검사망 Network Firewall 탐지·차단 그룹의 정책 연결 여부"
+  type        = bool
+  default     = false
+}
+
+variable "enable_security_notifications" {
+  description = "WBS 4.3 Slack 알림 Lambda 생성 여부"
+  type        = bool
+  default     = false
+}
+
+variable "slack_webhook_parameter_name" {
+  description = "Slack 웹훅을 저장한 SSM SecureString 파라미터 이름"
+  type        = string
+  default     = "/cnb/slack-webhook-url"
+}
+
+variable "enable_notification_alarm_subscription" {
+  description = "3.2 차단 알람 SNS를 Lambda에 연결할지 여부"
   type        = bool
   default     = false
 }

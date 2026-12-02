@@ -72,7 +72,7 @@ module "detection" {
   enable_guardduty        = var.enable_guardduty       # TODO: 가드듀티 활성화 - true
   enable_access_analyzer  = var.enable_access_analyzer # TODO: IAM Access Analyzer 활성화 - true
   enable_securityhub      = var.enable_securityhub     # TODO: AWS Config와 Security Hub CSPM 활성화 - true
-  notification_lambda_arn = var.notification_lambda_arn
+  notification_lambda_arn = module.alerting.lambda_arn
   config_log_bucket_name  = module.logging.config_delivery_destination.s3_bucket_name
   config_log_prefix       = module.logging.config_delivery_destination.s3_key_prefix
   config_log_kms_key_arn  = aws_kms_key.customer_managed.arn
@@ -103,4 +103,18 @@ module "security_monitoring" {
 
   log_groups = module.logging.log_groups
   monitoring = var.logging_monitoring
+}
+
+module "alerting" {
+  source = "./modules/alerting"
+
+  enable_security_notifications          = var.enable_security_notifications
+  slack_webhook_parameter_name           = var.slack_webhook_parameter_name
+  enable_notification_alarm_subscription = var.enable_notification_alarm_subscription
+  project_name                           = var.project_name
+  aws_region                             = var.aws_region
+  kms_key_arn                            = aws_kms_key.customer_managed.arn
+  security_alarm_topic_arn               = module.security_monitoring.security_alarm_topic_arn
+  alarm_log_groups                       = module.security_monitoring.alarm_log_groups
+  log_groups                             = module.logging.log_groups
 }

@@ -52,6 +52,7 @@ terraform.rc
 .venv/
 __pycache__/
 *.py[cod]
+**/build/
 
 # Exclude VPN client profiles, private keys, and PKI files, which contain
 # sensitive credentials and should not be part of version control.
