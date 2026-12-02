@@ -49,6 +49,12 @@ variable "install_mode" {
   default     = false
 }
 
+variable "web_server_ami_id" {
+  description = "웹서버 골든 AMI ID. 비우면 Ubuntu 공식 AMI를 쓴다"
+  type        = string
+  default     = ""
+}
+
 variable "scenario7_route" {
   description = "시나리오 7용 내부망 인터넷 경로 활성화 여부"
   type        = bool

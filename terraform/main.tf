@@ -20,6 +20,7 @@ module "internal_network" {
   transit_gateway_id = module.transit_gateway.routing_transit_gateway_id
   install_mode       = var.install_mode
   scenario7_route    = var.scenario7_route
+  web_server_ami_id  = var.web_server_ami_id
 
   vpn_client_cidr_block     = module.demilitarized_zone.vpn_client_cidr_block
   kms_key_arn               = aws_kms_key.customer_managed.arn
