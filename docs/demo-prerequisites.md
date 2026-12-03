@@ -18,7 +18,7 @@ Terraform 밖에서 미리 준비해야 하는 것과 그 절차를 한곳에 �
 | 3 | 시나리오5 승인 S3 객체 | apply 전 1회 | 이 문서 2절 |
 | 4 | 웹서버 골든 AMI | apply 전 1회(`build_web_ami.sh`가 바뀔 때만 다시) | [scripts/web/README.md](../scripts/web/README.md) 0절, `bash scripts/web/build_golden_ami.sh <tfvars 경로>` |
 | 5 | VPN 인증서(PKI)와 사람별 `.ovpn` | 배포 전 1회, `.ovpn`은 apply 직후 | [scripts/vpn/README.md](../scripts/vpn/README.md) 1~4절 |
-| 6 | 시연일 tfvars | apply 전 | 이 문서 3절, [demo.tfvars.example](../terraform/demo.tfvars.example) |
+| 6 | 배포용 tfvars | apply 전 | 이 문서 3절, [demo.tfvars.example](../terraform/demo.tfvars.example) |
 
 ### 1. Slack 웹훅 SSM 파라미터
 
@@ -57,9 +57,9 @@ printf 'arn:aws:s3:::%s/approved/notice-a.txt\n' "$S3_BUCKET"
 - 버킷 이름은 전 세계에서 하나뿐이어야 해서 무작위 접미사를 붙입니다.
 - 시연 순서18 직전에 `aws s3 presign "s3://<버킷>/approved/notice-a.txt" --expires-in 300`으로 서명 URL을 발급합니다.
 
-### 3. 시연일 tfvars
+### 3. 배포용 tfvars
 
-[demo.tfvars.example](../terraform/demo.tfvars.example)을 저장소 밖(배포 담당자 PC)에 복사해 값을 채웁니다. 비밀값은 넣지 않습니다. 예행·시연일·5.3의 모든 plan/apply/destroy에 `-var-file`로 이 파일 하나만 쓰고, 상태를 바꿀 때는 파일을 고칩니다(`-var` 단독 사용 금지).
+[demo.tfvars.example](../terraform/demo.tfvars.example)을 저장소 밖(배포 담당자 PC)에 복사해 값을 채웁니다. 비밀값은 넣지 않습니다. 배포부터 5.3 정리까지의 모든 plan/apply/destroy에 `-var-file`로 이 파일 하나만 쓰고, 상태를 바꿀 때는 파일을 고칩니다(`-var` 단독 사용 금지).
 
 ```bash
 cp terraform/demo.tfvars.example ~/cnb-demo.tfvars
@@ -79,7 +79,7 @@ terraform -chdir=terraform plan -var-file="$HOME/cnb-demo.tfvars"
 | `install_mode` | `false` | 골든 AMI를 쓸 수 없을 때만 `true`로 설치 후 `false` |
 | `scenario7_route` | `false` → 순서19에서 `true` → 바로 `false` | 시나리오7 임시 인터넷 경로 |
 
-예행 순서11에서만 `waf_rule_action_mode = "COUNT"`를 추가해 오탐을 확인하고, 확인이 끝나면 그 줄을 지웁니다(기본 `BLOCK`).
+처음 배포해 오탐을 확인할 때만 순서11에서 `waf_rule_action_mode = "COUNT"`를 추가하고, 확인이 끝나면 그 줄을 지웁니다(기본 `BLOCK`).
 
 ## 확인
 
