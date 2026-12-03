@@ -1,4 +1,11 @@
+---
+name: vpn-certificate-server-setup
+description: WBS 4.4 VPN 서버에 OpenVPN을 설치하고 사람별 인증서·`.ovpn`으로 접속과 거부를 확인한 뒤 비밀값을 정리하는 절차이며, 저장소 원본 `vpn-setup.sh`를 고치거나 PKI·완성본·`.ovpn`을 저장소·S3·Terraform state·Slack 채널에 올리는 데는 쓰지 않는다.
+---
+
 # VPN 인증서 발급과 서버 설정 (WBS 4.4)
+
+## 대상과 실행 범위
 
 VPN 서버(`dmz-vpn-server`, Ubuntu 26.04)에 OpenVPN을 설치하고, 사람별 인증서로 접속하는 절차입니다.
 명령은 순서대로 복사해 실행합니다. 오류가 나면 다음 단계로 넘어가지 않고 그 단계부터 확인합니다. 승민 PC에서는 같은 터미널을 유지합니다. Session Manager의 서버 터미널은 별도로 표시했습니다.
@@ -15,17 +22,21 @@ VPN 서버(`dmz-vpn-server`, Ubuntu 26.04)에 OpenVPN을 설치하고, 사람별
 | 10  | 승민(서버 교체 apply 포함)     | 문제가 생겼을 때          |
 | 11  | 승민·세진·팀원                 | 시연 종료 후 5.3          |
 
+CA 개인 키는 승민 PC에만 둡니다. PKI·완성본·`.ovpn`은 저장소 밖에서 만들고, S3·Terraform state·Slack 채널에 올리지 않습니다.
+
+## 사전 조건
+
+OpenSSL·Easy-RSA 3·OpenVPN·Python 3와 Bash 셸을 준비합니다. Windows는 필요한 도구를 설치한 WSL 또는 Git Bash에서 실행합니다. PKI 생성과 파일 검사에는 같은 환경의 경로를 사용합니다.
+
 | 파일                     | 용도                                                          |
 | ------------------------ | ------------------------------------------------------------- |
 | `vpn-setup.sh`           | 인증서·키 자리가 비어 있는 설치 틀. 저장소의 원본은 그대로 둠 |
 | 저장소 밖 `vpn-setup.sh` | 서버 인증서·키를 넣은 완성본. 승민 PC에서 보관                |
 | 사람별 `.ovpn`           | 팀원에게 개별 전달할 클라이언트 설정. 개인 키 포함            |
 
-CA 개인 키는 승민 PC에만 둡니다. PKI·완성본·`.ovpn`은 저장소 밖에서 만들고, S3·Terraform state·Slack 채널에 올리지 않습니다.
+## 절차
 
-## 1. 작업 폴더와 CN·고정 IP 준비 (승민 PC, 배포 전)
-
-OpenSSL·Easy-RSA 3·OpenVPN·Python 3와 Bash 셸을 준비합니다. Windows는 필요한 도구를 설치한 WSL 또는 Git Bash에서 실행합니다. PKI 생성과 파일 검사에는 같은 환경의 경로를 사용합니다.
+### 1. 작업 폴더와 CN·고정 IP 준비 (승민 PC, 배포 전)
 
 저장소 루트에서 아래를 실행합니다. 병합 뒤 승민 PC는 새로 clone해 LF 설정을 적용합니다.
 
@@ -58,7 +69,7 @@ command -v python3 openssl easyrsa openvpn
 - 고정 IP는 표의 확정값을 사용합니다.
 - 아래 발급 명령과 4절의 프로필 생성 목록도 확정된 CN을 사용하므로, 완성본의 배열을 따로 편집할 필요가 없습니다.
 
-## 2. 인증서와 키 발급 (승민 PC, 배포 전 1회)
+### 2. 인증서와 키 발급 (승민 PC, 배포 전 1회)
 
 작업 폴더로 이동하고 정상 PKI 경로를 지정합니다. 이미 발급한 PKI가 있으면 `init-pki`·`build-ca`를 다시 실행하지 않고 기존 자료를 사용합니다. CA 이름 입력을 요청하면 구분하기 쉬운 이름을 정합니다.
 
@@ -83,7 +94,7 @@ openvpn --genkey tls-crypt "$VPN_WORK_DIR/tls-crypt.key"
 
 서버 CN을 `server`에서 바꾸면 3·4절의 입력 경로와 `verify-x509-name`도 맞춥니다.
 
-### 인증서·키 파일 생성 확인
+#### 인증서·키 파일 생성 확인
 
 다음 파일이 있어야 합니다. `pki/private/ca.key`는 서버로 보내지 않습니다. 클라이언트 키도 암호 없이 발급했으므로 `.ovpn` 전달·보관에 주의합니다.
 
@@ -93,7 +104,7 @@ ls pki/issued/{seungmin,haechan,sejin,dohun,minwoo}.crt
 ls pki/private/{seungmin,haechan,sejin,dohun,minwoo}.key
 ```
 
-## 3. 설치 완성본 생성·검사 (승민 PC, 배포 전)
+### 3. 설치 완성본 생성·검사 (승민 PC, 배포 전)
 
 저장소 틀의 네 자리만 치환해 작업 폴더에 완성본을 만듭니다. 저장소 원본은 수정하지 않습니다. 파일은 LF로 저장됩니다.
 
@@ -135,7 +146,7 @@ bash -n "$VPN_WORK_DIR/vpn-setup.sh"
 
 개인 키 블록 개수 검사는 CA 키가 아니라는 증명이 아닙니다. 입력 원본은 반드시 `pki/private/server.key`로 유지합니다. 생성된 완성본의 `CLIENT_CNS`·`CLIENT_IPS`가 1절의 확정값과 일치하는지 확인합니다.
 
-## 4. EIP 확인과 사람별 .ovpn 생성 (승민 PC, 예행·시연일 apply 직후)
+### 4. EIP 확인과 사람별 .ovpn 생성 (승민 PC, apply 직후)
 
 승민이 apply를 마치면 EIP를 확인합니다. Terraform 작업 폴더는 해당 환경의 backend와 자격 증명이 준비되어 있어야 합니다. 콘솔에서 EIP를 확인해 변수에 직접 넣어도 됩니다.
 
@@ -192,7 +203,7 @@ PY_PROFILES
 
 EIP까지 destroy한 뒤 다시 배포한 날에는 이 절을 다시 실행하고 배포합니다. EC2만 replace하여 같은 EIP를 다시 연결했다면 재배포할 필요가 없습니다.
 
-## 5. 서버 설정 실행 (승민, Session Manager, 4.6 순서2-b)
+### 5. 서버 설정 실행 (승민, Session Manager, 4.6 순서2-b)
 
 Fleet Manager 또는 EC2의 「연결 → Session Manager」에서 VPN 서버가 Online인지 확인합니다. 5~10분 안에 Online이 되지 않으면 EC2 콘솔에서 재부팅하고, 해결되지 않으면 세진과 SSM Agent·통신·역할 권한을 확인해 방식을 다시 정합니다. 설정 실행은 4.6 순서3·4와 병행합니다.
 
@@ -218,7 +229,7 @@ bash /root/vpn-setup.sh
 - 오류가 나면 표시된 행을 확인해 완성본을 고치고 다시 저장·실행합니다. 재실행 시 기존 VPN 연결이 끊길 수 있습니다.
 - `VPN_SETUP_SKIP_CLOUDWATCH_START=1` 옵션은 로컬 VM 전용입니다. EC2에서는 지정하지 않습니다.
 
-## 6. 서비스·로그 확인 (승민, VPN 서버, 4.6 순서2-b 이후)
+### 6. 서비스·로그 확인 (승민, VPN 서버, 4.6 순서2-b 이후)
 
 ```bash
 systemctl is-active openvpn-server@server
@@ -248,7 +259,7 @@ dpkg-query -W -f='${Package}\t${Version}\n' \
   openvpn easy-rsa amazon-cloudwatch-agent
 ```
 
-## 7. 팀원 접속·경로 확인 (팀원 전원, 4.6 순서6)
+### 7. 팀원 접속·경로 확인 (팀원 전원, 4.6 순서6)
 
 ALB DNS는 승민이 확인해 팀에 공유합니다.
 
@@ -282,7 +293,7 @@ curl -k -s -o /dev/null -w '%{http_code}\n' "https://<ALB DNS>/"
 - VPN을 끊은 상태에서 ALB 접근이 실패하는 화면
 - 관리 대역과 공격 대역의 SSH 결과 차이. 관리 대역 SSH 성공은 웹서버 SSH 키 보관자인 승민이, 공격 대역 SSH 거부는 4.5 시나리오2(민우)와 함께 확보합니다.
 
-## 8. 서버 로그 확인과 설치 사본 삭제 (승민, VPN 서버, 4.6 순서6)
+### 8. 서버 로그 확인과 설치 사본 삭제 (승민, VPN 서버, 4.6 순서6)
 
 팀원 접속이 이뤄지면 VPN 서버의 Session Manager 터미널에서 확인합니다.
 
@@ -299,7 +310,7 @@ CN·VPN IP·접속 시각을 확인하고 같은 기록이 `/cnb/vpn`에 도착�
 rm -f -- /root/vpn-setup.sh
 ```
 
-## 9. 가짜 CA 프로필 준비와 거부 확인 (세진 준비, 4.6 순서6-b)
+### 9. 가짜 CA 프로필 준비와 거부 확인 (세진 준비, 4.6 순서6-b)
 
 1단계 외부 검증의 준비는 세진 몫입니다.
 
@@ -363,7 +374,7 @@ sudo tail -n 60 /var/log/openvpn/server.log
 
 `VERIFY ERROR`·`unknown CA`·`TLS handshake failed` 등 서버의 인증서 거부를 확인합니다. 클라이언트 자동 종료나 단순 timeout만으로 판정하지 않습니다. 클라이언트 실패 화면, `/cnb/vpn` 실패 로그, 같은 시각·출발지의 Flow Logs UDP 1194 ACCEPT를 함께 남깁니다. 가짜 CA 개인 키는 서버에 보내지 않습니다.
 
-## 10. 설정 수정·재설치 (문제가 생겼을 때)
+### 10. 설정 수정·재설치 (문제가 생겼을 때)
 
 Session Manager에서 오류를 확인하고 승민 PC의 완성본도 같이 고칩니다.
 
@@ -379,7 +390,23 @@ terraform apply -var-file="시연일.tfvars" -replace=module.demilitarized_zone.
 
 승민은 새 서버가 Online이 되면 5·6절을 다시 실행하고 팀원이 7절의 접속을 다시 확인합니다. EIP가 그대로면 `.ovpn`은 다시 배포하지 않습니다.
 
-## 11. 비밀값 정리 (시연 종료 후, WBS 5.3)
+## 확인
+
+확인 명령은 실행 순서를 지키기 위해 각 절 안에 있습니다.
+
+| 확인 대상 | 위치 |
+| --- | --- |
+| 도구 실행 경로 | 1절 `command -v` |
+| 인증서·키 파일 생성 | 2절 「인증서·키 파일 생성 확인」 |
+| 설치 완성본 문법과 `CLIENT_CNS`·`CLIENT_IPS` | 3절 |
+| 서비스·로그와 버전 기록 | 6절 |
+| 팀원 접속·경로와 VPN 접속 증빙 | 7절 |
+| 서버 접속 기록과 `/cnb/vpn` 도착 | 8절 |
+| 가짜 CA 거부 | 9절 |
+
+## 정리
+
+### 11. 비밀값 정리 (시연 종료 후, WBS 5.3)
 
 시연이 끝나면 아래 파일을 각자 삭제합니다. 정리 업무 자체는 5.3(승민)이 확인합니다.
 
@@ -389,7 +416,7 @@ terraform apply -var-file="시연일.tfvars" -replace=module.demilitarized_zone.
 
 서버의 서비스용 키는 동작 중에 지우지 않고 4.6 순서24의 EC2·EBS 정리 때 함께 제거됩니다.
 
-## 확인 범위
+## 한계와 확인 범위
 
 로컬 VM(UTM, Ubuntu Server 26.04.1)에서 확인한 것은 다음과 같습니다.
 
