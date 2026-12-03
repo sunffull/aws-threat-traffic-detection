@@ -245,11 +245,11 @@ sudo tail -n 40 /var/log/openvpn/server.log
 - IP 포워딩 값 `1`, CCD 파일의 CN·IP가 1절과 일치
 - 적용된 `ExecStart`에 `--suppress-timestamps`가 없고 새 로그 줄에 날짜·시각 표시
 
-스크립트는 override 작성 뒤 적용된 명령을 조회하고 시각 생략 옵션 잔존·조회 실패·빈 값을 검사합니다. 다른 실행 옵션까지 보존하는 검사는 아니므로 예행에서 `systemctl cat openvpn-server@server`로 패키지 원본 유닛도 대조합니다. 추가 옵션이 있다면 세진과 검토하며, 패키지 원본 파일은 수정하지 않습니다.
+스크립트는 override 작성 뒤 적용된 명령을 조회하고 시각 생략 옵션 잔존·조회 실패·빈 값을 검사합니다. 다른 실행 옵션까지 보존하는 검사는 아니므로 처음 배포할 때 `systemctl cat openvpn-server@server`로 패키지 원본 유닛도 대조합니다. 추가 옵션이 있다면 세진과 검토하며, 패키지 원본 파일은 수정하지 않습니다.
 
 CloudWatch 콘솔에서 `/cnb/vpn`에 로그가 도착하는지 확인합니다. 비어 있으면 에이전트 오류·IAM/KMS 권한·키 정책과 HTTPS 통신을 확인합니다. `active`만으로 전송 성공을 판정하지 않습니다. 현재 JSON은 `timestamp_format`을 지정하지 않았으므로 CloudWatch 이벤트 시각과 메시지 안의 발생 시각을 구분해 기록합니다.
 
-예행·시연일마다 아래 결과를 5.2 버전 표용으로 기록합니다.
+배포할 때마다 아래 결과를 5.2 버전 표용으로 기록합니다.
 
 ```bash
 date -Is
@@ -285,7 +285,7 @@ curl -k -s -o /dev/null -w '%{http_code}\n' "https://<ALB DNS>/"
 
 - 내부망은 VPN 인터페이스(`utun...`), 일반 인터넷은 기존 인터페이스
 - 본인 CN에 지정된 고정 IP를 받음
-- 앱 설치 뒤에는 `200`, 설치 전·예행에서는 `502`·`503`도 허용합니다. NFW flow에서 방화벽 경유를 확인합니다. NFW 기본 통행 룰에 없는 ping은 성공 기준으로 쓰지 않습니다.
+- 앱 설치 뒤에는 `200`, 설치 전에는 `502`·`503`도 허용합니다. NFW flow에서 방화벽 경유를 확인합니다. NFW 기본 통행 룰에 없는 ping은 성공 기준으로 쓰지 않습니다.
 
 순서6의 VPN 접속 증빙으로 다음을 캡처합니다.
 
@@ -382,10 +382,10 @@ Session Manager에서 오류를 확인하고 승민 PC의 완성본도 같이 �
 - 접속이 거부되면 CN과 CCD 파일명의 대소문자, tls-crypt 키 일치, 서버 로그의 거부 사유를 확인합니다.
 - 접속은 되는데 화면이 안 뜨면(timeout) 2.0 확인 목록과 4.6 사전 점검의 반환 경로·source/dest check·NFW 기본 통행 룰을 봅니다.
 
-서버 교체가 필요하면 승민이 보관 중인 실제 시연일 tfvars로 실행합니다. `시연일.tfvars`는 실제 파일 경로로 바꿉니다.
+서버 교체가 필요하면 승민이 보관 중인 실제 배포용 tfvars로 실행합니다. `~/cnb-demo.tfvars`는 실제 파일 경로로 바꿉니다.
 
 ```bash
-terraform apply -var-file="시연일.tfvars" -replace=module.demilitarized_zone.aws_instance.vpn_server
+terraform apply -var-file="$HOME/cnb-demo.tfvars" -replace=module.demilitarized_zone.aws_instance.vpn_server
 ```
 
 승민은 새 서버가 Online이 되면 5·6절을 다시 실행하고 팀원이 7절의 접속을 다시 확인합니다. EIP가 그대로면 `.ovpn`은 다시 배포하지 않습니다.
@@ -427,7 +427,7 @@ terraform apply -var-file="시연일.tfvars" -replace=module.demilitarized_zone.
 
 다른 네 명은 CCD 내용만 확인했고 실제 접속은 `sejin`으로 시험했습니다. 로컬 라우팅 결과를 AWS 내부망 도달 검증으로 해석하지 않습니다.
 
-EC2 예행에서만 확인할 수 있는 것은 다음과 같습니다.
+EC2에 실제 배포해야 확인할 수 있는 것은 다음과 같습니다.
 
 - Session Manager 접속과 Fleet Manager Online
 - CloudWatch 에이전트 적용과 `/cnb/vpn` 로그 도착(KMS 권한 포함)
