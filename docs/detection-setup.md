@@ -60,7 +60,7 @@ PR의 최신 커밋에서 Terraform CI와 Checkov 결과를 확인한다. 3.7의
 ## 확인
 
 1. Config 레코더가 시작됐는지, 로그 버킷에 `config/` 경로로 기록이 도착하는지 확인한다. Security Hub CSPM에서 표준과 점수를 확인한다. 최초 점수 계산에는 시간이 걸릴 수 있다.
-2. `terraform/`에서 `terraform output -raw detection_guardduty_detector_id`로 탐지기 ID를 확인한다. 심각도 7 이상인 GuardDuty 샘플 Finding을 하나 생성해 EventBridge → Lambda → Slack 전달을 확인하고, 증빙에 샘플이라고 표시한다. [GuardDuty 샘플 Finding](https://docs.aws.amazon.com/guardduty/latest/ug/sample_findings.html)
+2. `aws guardduty list-detectors --region ap-northeast-2`로 탐지기 ID를 확인한다. 심각도 7 이상인 GuardDuty 샘플 Finding을 하나 생성해 EventBridge → Lambda → Slack 전달을 확인하고, 증빙에 샘플이라고 표시한다. [GuardDuty 샘플 Finding](https://docs.aws.amazon.com/guardduty/latest/ug/sample_findings.html)
 3. Access Analyzer에서 지원 리소스의 외부 접근 분석 결과를 확인한다.
 
 ## 정리
