@@ -7,7 +7,7 @@ description: 팀 계정(서울 리전)에 시연 환경을 다시 띄우기 전�
 
 ## 대상과 실행 범위
 
-Terraform 밖에서 미리 준비해야 하는 것과 그 절차를 한곳에 모은 문서입니다. 팀 계정(서울 리전 `ap-northeast-2`)에서 예행·시연 환경을 다시 띄울 때 이 문서를 위에서부터 따라갑니다. `terraform apply`는 지정 배포 담당자(승민)가 실행합니다.
+Terraform 밖에서 미리 준비해야 하는 것과 그 절차를 한곳에 모은 문서입니다. 팀 계정(서울 리전 `ap-northeast-2`)에서 시연 환경을 다시 띄울 때 이 문서를 위에서부터 따라갑니다. `terraform apply`는 지정 배포 담당자(승민)가 실행합니다.
 
 ## 절차
 
@@ -59,7 +59,7 @@ printf 'arn:aws:s3:::%s/approved/notice-a.txt\n' "$S3_BUCKET"
 
 ### 3. 배포용 tfvars
 
-[demo.tfvars.example](../terraform/demo.tfvars.example)을 저장소 밖(배포 담당자 PC)에 복사해 값을 채웁니다. 비밀값은 넣지 않습니다. 배포부터 5.3 정리까지의 모든 plan/apply/destroy에 `-var-file`로 이 파일 하나만 쓰고, 상태를 바꿀 때는 파일을 고칩니다(`-var` 단독 사용 금지).
+[demo.tfvars.example](../terraform/demo.tfvars.example)을 저장소 밖(배포 담당자 PC)에 복사해 값을 채웁니다. 비밀값은 넣지 않습니다. 배포부터 5.3 정리까지의 모든 plan/apply/destroy에 `-var-file`로 이 파일 하나만 쓰고, 상태를 바꿀 때는 파일을 고칩니다(`-var`만 따로 쓰지 않음).
 
 ```bash
 cp terraform/demo.tfvars.example ~/cnb-demo.tfvars
