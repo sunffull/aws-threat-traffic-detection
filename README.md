@@ -8,14 +8,14 @@
 
 ## 무엇을 만들었나
 
-구성은 VPC 3개와 Transit Gateway(TGW)입니다. 팀원은 VPN으로 DMZ에 들어오고, 내부망의 웹서버에는 인터넷 경로가 없습니다(전자금융감독규정 제15조①3호). DMZ와 내부망 사이를 오가는 트래픽은 TGW의 검사 전·후 라우팅 테이블을 따라 검사망의 AWS Network Firewall을 반드시 지납니다.
+구성은 VPC 3개와 Transit Gateway(TGW)입니다. 팀원은 VPN으로 DMZ에 들어오고, 내부망의 웹서버에는 기본 설정에서 인터넷 경로가 없습니다(전자금융감독규정 제15조①3호). DMZ와 내부망 사이를 오가는 트래픽은 TGW의 검사 전·후 라우팅 테이블을 따라 검사망의 AWS Network Firewall을 반드시 지납니다.
 
 ```mermaid
 flowchart LR
   user["팀원 PC<br/>OpenVPN 클라이언트"]
   subgraph DMZ["DMZ VPC 10.0.0.0/16"]
     vpn["VPN 서버"]
-    gw["인터넷·NAT 게이트웨이"]
+    gw["인터넷 게이트웨이<br/>NAT 게이트웨이(설치 모드 경로용)"]
   end
   tgw(("Transit Gateway"))
   subgraph INS["검사망 VPC 10.2.0.0/16"]
@@ -40,8 +40,8 @@ flowchart LR
 | 계층 | 장치 | 하는 일 |
 | --- | --- | --- |
 | 네트워크(L3/L4) | Security Group·NACL | 웹서버는 HTTPS를 ALB에서만, SSH를 관리 VPN 대역에서만 받음 |
-| 네트워크(L3/L4) | AWS Network Firewall | 기본 통행 규칙 외 차단, 공격 대역 TCP 시도 탐지(SID 1000101), 내부망→인터넷 차단(SID 1000201) |
-| 웹(L7) | AWS WAF | AWS 관리형 규칙(Common·SQLi·KnownBadInputs)과 로그인 시도 횟수 제한 |
+| 네트워크(L3/L4) | AWS Network Firewall | 기본 통행 규칙 외 차단, 공격 대역 TCP 시도 탐지(SID 1000101), 내부망→인터넷 차단(SID 1000201). SID 규칙은 `enable_firewall_detection_rules = true`일 때 연결 |
+| 웹(L7) | AWS WAF | AWS 관리형 규칙(Common·SQLi·KnownBadInputs)과 로그인 시도 횟수 제한. KnownBadInputs는 항상 차단, 나머지는 `waf_rule_action_mode`(기본 BLOCK)를 따름 |
 | 데이터 | S3 엔드포인트 정책 | tfvars에 적은 승인 객체의 `GetObject`만 허용 |
 | 코드 | Checkov(GitHub Actions) | 취약한 Terraform 설정이 들어오면 CI 실패 |
 
@@ -66,12 +66,12 @@ flowchart LR
 | 번호 | 시도 | 결과를 만드는 곳 |
 | --- | --- | --- |
 | 1 | 포트 스캔(nmap) | Network Firewall 탐지 규칙의 이름 있는 alert(SID 1000101) |
-| 2 | SSH·로그인 무작위 대입(hydra) | 공격 대역 SSH는 Security Group이 거부, 웹 로그인은 WAF 횟수 제한 |
+| 2 | SSH·로그인 무작위 대입(hydra) | 공격 대역 SSH는 Network Firewall이 drop(Security Group·NACL도 관리 대역만 허용), 웹 로그인은 WAF 횟수 제한 |
 | 3 | SQLi·XSS(sqlmap, 브라우저) | WAF 관리형 규칙이 403으로 차단, Web ACL 연결 전후 화면 비교 |
 | 4 | 취약한 IaC 코드 push | GitHub Actions의 Checkov가 빌드 실패 |
 | 5 | 내부망 웹서버의 외부 직접 접근(망간 통제) | 인터넷 경로 없음, S3는 승인 객체만 읽기 |
 | 6 | 계좌·주민번호 자리 노출 시도(데이터 보호 통제) | WAF가 같은 SQLi 요청을 403으로 차단 |
-| 7 | 내부망에 인터넷 경로를 일부러 열기 | 경로를 열어도 Security Group과 Network Firewall(SID 1000201)이 나가는 연결을 막음 |
+| 7 | 내부망에 인터넷 경로를 일부러 열기 | 경로를 열어도 Security Group이 나가는 연결을 거부(REJECT). Network Firewall SID 1000201은 그다음 선으로 둠 |
 | 8 | VPN에서 웹서버 사설 IP로 직접 접속(ALB 우회) | 웹서버 Security Group이 ALB에서 온 HTTPS만 받아 거부 |
 
 웹서버의 데이터는 모두 합성 데이터이고, 웹앱은 공격 실습용으로 일부러 취약하게 만든 DVWA(보안 수준 low)입니다.
@@ -87,7 +87,7 @@ flowchart LR
 │   ├── demo.tfvars.example      배포용 변수 예시
 │   ├── keys/                    웹서버 SSH 공개키
 │   └── modules/
-│       ├── demilitarized_zone/  DMZ VPC, VPN 서버, 인터넷·NAT 게이트웨이
+│       ├── demilitarized_zone/  DMZ VPC, VPN 서버, 인터넷 게이트웨이, 설치 모드용 NAT 게이트웨이
 │       ├── internal_network/    내부망 VPC, 내부 ALB, WAF, 웹서버, S3 엔드포인트
 │       ├── inspection_network/  검사망 VPC, Network Firewall과 규칙
 │       ├── transit_gateway/     VPC 3개 연결, 검사 전·후 라우팅
