@@ -382,10 +382,10 @@ Session Manager에서 오류를 확인하고 승민 PC의 완성본도 같이 �
 - 접속이 거부되면 CN과 CCD 파일명의 대소문자, tls-crypt 키 일치, 서버 로그의 거부 사유를 확인합니다.
 - 접속은 되는데 화면이 안 뜨면(timeout) 2.0 확인 목록과 4.6 사전 점검의 반환 경로·source/dest check·NFW 기본 통행 룰을 봅니다.
 
-서버 교체가 필요하면 승민이 보관 중인 실제 배포용 tfvars로 실행합니다. `~/cnb-demo.tfvars`는 실제 파일 경로로 바꿉니다.
+서버 교체가 필요하면 승민이 보관 중인 실제 배포용 tfvars로 실행합니다. `$HOME/cnb-demo.tfvars`는 실제 파일 경로로 바꿉니다.
 
 ```bash
-terraform apply -var-file="$HOME/cnb-demo.tfvars" -replace=module.demilitarized_zone.aws_instance.vpn_server
+terraform -chdir="$VPN_REPO_DIR/terraform" apply -var-file="$HOME/cnb-demo.tfvars" -replace=module.demilitarized_zone.aws_instance.vpn_server
 ```
 
 승민은 새 서버가 Online이 되면 5·6절을 다시 실행하고 팀원이 7절의 접속을 다시 확인합니다. EIP가 그대로면 `.ovpn`은 다시 배포하지 않습니다.
@@ -410,7 +410,7 @@ terraform apply -var-file="$HOME/cnb-demo.tfvars" -replace=module.demilitarized_
 
 시연이 끝나면 아래 파일을 각자 삭제합니다. 정리 업무 자체는 5.3(승민)이 확인합니다.
 
-- 승민 PC: 정상 `pki/` 전체(CA 개인 키 포함), 단독 `tls-crypt.key`, 완성본 `vpn-setup.sh`, 사람별 `.ovpn`, 별도 복사본
+- 승민 PC: 정상 `pki/` 전체(CA 개인 키 포함), 따로 둔 `tls-crypt.key`, 완성본 `vpn-setup.sh`, 사람별 `.ovpn`, 별도 복사본
 - 세진 PC: 가짜 PKI 전체와 시험용 `.ovpn`, 받은 본인 `.ovpn`
 - 팀원 PC: 받은 `.ovpn`
 
@@ -426,6 +426,8 @@ terraform apply -var-file="$HOME/cnb-demo.tfvars" -replace=module.demilitarized_
 - 스크립트의 로그 시각 override 자동 생성·적용
 
 다른 네 명은 CCD 내용만 확인했고 실제 접속은 `sejin`으로 시험했습니다. 로컬 라우팅 결과를 AWS 내부망 도달 검증으로 해석하지 않습니다.
+
+AWS에 배포한 VPN 서버에서는 가짜 CA 거부, 미등록 CN 거부, tls-crypt 키 없는 접속 차단을 시험하지 않았습니다. 9절은 같은 거부를 AWS에서 확인할 때의 절차입니다.
 
 EC2에 실제 배포해야 확인할 수 있는 것은 다음과 같습니다.
 
