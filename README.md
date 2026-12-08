@@ -1,6 +1,6 @@
 # aws-threat-traffic-detection
 
-보안시스템 운용과 활용 과목의 악성 트래픽 탐지 및 차단 환경 구현 프로젝트입니다. 가상 은행 CNB의 웹 서비스를 AWS에 올리고, 외부 접속 구간과 내부망을 나눈 망분리 구조에서 공격 트래픽을 탐지하고 차단하는 환경을 Terraform으로 구성했습니다. 2026년 12월 3일 팀 시연은 이 환경에서 진행했습니다.
+보안시스템 운영과 활용 과목에서 악성 트래픽 탐지 및 차단 환경을 구현한 프로젝트입니다. 가상 은행 CNB의 웹 서비스를 AWS에 올리고, 외부 접속 구간과 내부망을 나눈 망분리 구조에서 공격 트래픽을 탐지하고 차단하는 환경을 Terraform으로 구성했습니다. 2026년 12월 3일 팀 시연은 이 환경에서 진행했습니다.
 
 - 팀: CNB(클라우드 맥주 아닙니다) — 김도훈, 김민우, 김세진, 김해찬, 도승민(조장)
 - 리전: 서울(`ap-northeast-2`)
@@ -8,7 +8,7 @@
 
 ## 무엇을 만들었나
 
-구성은 VPC 3개와 Transit Gateway(TGW)입니다. 팀원은 VPN으로 DMZ에 들어오고, 내부망의 웹서버에는 기본 설정에서 인터넷 경로가 없습니다(전자금융감독규정 제15조①3호). DMZ와 내부망 사이를 오가는 트래픽은 TGW의 검사 전·후 라우팅 테이블을 따라 검사망의 AWS Network Firewall을 반드시 지납니다.
+구성은 VPC 3개와 Transit Gateway(TGW)입니다. 팀원은 VPN으로 DMZ에 들어오고 내부망의 웹서버에는 기본 설정에서 인터넷 경로가 없습니다(전자금융감독규정 제15조①3호). DMZ와 내부망 사이를 오가는 트래픽은 TGW의 검사 전·후 라우팅 테이블을 따라 검사망의 AWS Network Firewall을 반드시 지납니다.
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ flowchart LR
   web -. "승인 객체만 GetObject" .-> s3ep
 ```
 
-계층마다 막는 장치가 다릅니다.
+네트워크·웹·데이터·코드 계층마다 막는 장치가 다릅니다.
 
 | 계층 | 장치 | 하는 일 |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ flowchart LR
 | 7 | 내부망에 인터넷 경로를 일부러 열기 | 경로를 열어도 Security Group이 나가는 연결을 거부(REJECT). Network Firewall SID 1000201은 그다음 선으로 둠 |
 | 8 | VPN에서 웹서버 사설 IP로 직접 접속(ALB 우회) | 웹서버 Security Group이 ALB에서 온 HTTPS만 받아 거부 |
 
-웹서버의 데이터는 모두 합성 데이터이고, 웹앱은 공격 실습용으로 일부러 취약하게 만든 DVWA(보안 수준 low)입니다.
+웹서버의 데이터는 모두 합성 데이터이고 웹앱은 공격 실습용으로 일부러 취약하게 만든 DVWA(보안 수준 low)입니다.
 
 ## 저장소 구조
 
@@ -107,7 +107,7 @@ flowchart LR
 
 아직 명령 한 번으로 끝나지는 않습니다. Terraform이 만들지 않는 준비물은 ACM 인증서, Slack 웹훅 SSM 파라미터, 승인 S3 객체, 웹서버 골든 AMI, VPN 인증서, tfvars입니다. 이 준비물을 먼저 손으로 갖춘 뒤 아래 순서대로 apply합니다.
 
-1. Terraform `~> 1.16.4`와 AWS CLI를 준비하고, 서울 리전에서 작업할 AWS 계정에 로그인합니다.
+1. Terraform `~> 1.16.4`와 AWS CLI를 준비하고 서울 리전에서 작업할 AWS 계정에 로그인합니다.
 2. `terraform/backend.tf`는 팀 계정의 state 버킷을 가리킵니다. 다른 계정에서는 `bucket`을 자기 계정의 버킷으로 바꿉니다.
 3. [시연 환경 재현 준비물](docs/demo-prerequisites.md)을 위에서부터 따라 준비물과 tfvars를 만듭니다.
 4. 같은 tfvars 파일 하나로 plan과 apply를 실행합니다.
@@ -119,7 +119,7 @@ flowchart LR
    ```
 
 5. apply가 끝나면 [VPN 문서](scripts/vpn/README.md)로 사람별 접속 파일을 생성하고 [웹앱 문서](scripts/web/README.md)로 웹서버를 준비합니다.
-6. 끝나면 같은 tfvars로 `terraform destroy`를 실행하고, 각 문서의 정리 절에 적힌 Terraform 밖 자원을 지웁니다.
+6. 끝나면 같은 tfvars로 `terraform destroy`를 실행합니다. 각 문서의 정리 절에 적힌 Terraform 밖 자원도 지웁니다.
 
 `terraform/keys/cnb-web-server.pub`는 팀이 쓴 웹서버 SSH 공개키이므로 웹서버에 SSH로 들어가려면 자기 키로 바꿔야 합니다.
 
