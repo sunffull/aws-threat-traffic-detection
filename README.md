@@ -14,13 +14,13 @@
 
 [전자금융감독규정 제15조 제1항 제3호](https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulId=21828&efYd=0)의 망분리 원칙을 참고해 세 개의 VPC로 DMZ·검사망·내부망을 논리적으로 분리했습니다. AWS Network Firewall은 망간 트래픽을, AWS WAF는 내부 로드 밸런서로 들어오는 웹 요청을 검사합니다.
 
-망간 통신, 웹 공격, 데이터 접근, 인프라 코드를 다루는 [8개 검증 시나리오](#공격-시나리오-및-검증)를 구성했습니다. 공격 시에는 로그와 Slack 알림을 통해 요청 경로와 차단 지점을 확인합니다.
+망간 통신, 웹 공격, 데이터 접근, 인프라 코드를 다루는 8개 검증 시나리오를 구성했습니다. 공격 시에는 로그와 Slack 알림을 통해 요청 경로와 차단 지점을 확인합니다.
 
 ## 기술 스택
 
 | 영역 | 사용 기술 |
 | --- | --- |
-| 인프라 | AWS 서울 리전(`ap-northeast-2`), [Terraform `~> 1.16.4` · AWS provider `~> 6.66`](terraform/versions.tf), S3 원격 상태 저장소 |
+| 인프라 | AWS 서울 리전(`ap-northeast-2`), Terraform `~> 1.16.4` · AWS provider `~> 6.66`, S3 원격 상태 저장소 |
 | 네트워크·접근 통제 | VPC, Transit Gateway, OpenVPN, Network Firewall, ALB, AWS WAF |
 | 웹 실습 환경 | Ubuntu, Apache, PHP, MariaDB, DVWA |
 | 모니터링·알림 | CloudWatch, CloudTrail, GuardDuty, EventBridge, SNS, Lambda, Slack |
@@ -28,33 +28,47 @@
 
 ## 시스템 아키텍처
 
-아래 그림은 **Network Firewall의 추가 탐지 규칙과 내부 ALB의 WAF를 연결한 시연 단계**에서 요청이 이동하는 경로입니다. [시연 단계별 설정](#시연-단계별-설정)에서 최초 배포와의 차이를 확인할 수 있습니다.
+아래 그림은 [시연 단계별 설정](#시연-단계별-설정)에 따라 방화벽 추가 탐지 규칙과 WAF를 활성화한 뒤의 **허용 경로**입니다. 보라색 상자 두 개는 하나의 Transit Gateway(TGW)가 검사 전후에 수행하는 라우팅을 나타냅니다.
+
+VPN 사용자는 인터넷 게이트웨이(IGW)를 통해 DMZ의 OpenVPN 서버에 접속합니다. 검사망을 통과한 뒤 **실선**은 내부 Application Load Balancer(ALB)를 거치는 웹 요청(HTTPS)을, **점선**은 관리 대역에서 웹서버로 직접 연결하는 SSH 접속을 나타냅니다.
 
 ```mermaid
-flowchart TD
-    PC["팀원 PC · VPN 인증서"] -->|UDP 1194| VPN["DMZ VPC · OpenVPN EC2<br/>인증서별 고정 IP 할당"]
-    VPN --> PRE["TGW · 검사 전 라우팅"]
-    PRE --> FW["검사망 VPC<br/>AWS Network Firewall"]
-    FW -->|허용| POST["TGW · 검사 후 라우팅"]
-    FW -->|공격 실습 대역 SSH 등| DROP["미허용 TCP 시도 탐지<br/>기본 정책으로 DROP"]
-    POST -->|HTTPS 443| ALB["내부 ALB · AWS WAF"]
-    POST -->|관리 대역 SSH 22| WEB
-    POST -->|웹서버로 직접 HTTPS| DENY["웹서버 보안 그룹<br/>연결 거부"]
-    ALB -->|차단 규칙 일치| BLOCK["HTTP 403"]
-    ALB -->|허용 · HTTPS 443| WEB["내부망 VPC · 웹서버(EC2)<br/>CNB 웹앱 · MariaDB"]
-    classDef inspect fill:#fef3c7,stroke:#b45309,color:#78350f
-    classDef reject fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
-    classDef service fill:#ccfbf1,stroke:#0f766e,color:#134e4a
-    class FW,ALB inspect
-    class DROP,BLOCK,DENY reject
-    class VPN,WEB service
+flowchart TB
+    PC["팀원 PC · VPN 인증서"]
+    subgraph DMZ["DMZ VPC · 10.0.0.0/16"]
+        VPN["OpenVPN 서버(EC2)<br/>사용자별 고정 VPN IP 할당"]
+    end
+    PRE["TGW · 검사 전 라우팅"]
+    subgraph INS["검사망 VPC · 10.2.0.0/16"]
+        FW["AWS Network Firewall<br/>출발지 · 목적지 · 포트 검사"]
+    end
+    POST["TGW · 검사 후 라우팅"]
+    subgraph APP["내부망 VPC · 10.1.0.0/16"]
+        ALB["내부 ALB · AWS WAF"]
+        WEB["웹서버(EC2)<br/>CNB 웹앱 · MariaDB"]
+        ALB -->|허용 · HTTPS 443| WEB
+    end
+    PC -->|IGW · UDP 1194| DMZ
+    DMZ --> PRE --> INS --> POST
+    POST -->|HTTPS 443| ALB
+    POST -.->|SSH 22 · 관리 대역만 허용| WEB
+
+    classDef resource fill:#ffffff,stroke:#64748b,color:#0f172a
+    classDef route fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
+    class PC,VPN,FW,ALB,WEB resource
+    class PRE,POST route
+    style DMZ fill:#eff6ff,stroke:#3b82f6,color:#1e40af
+    style INS fill:#fffbeb,stroke:#d97706,color:#92400e
+    style APP fill:#ecfdf5,stroke:#059669,color:#065f46
 ```
 
-| 네트워크 | 대역 | 역할 |
+### 요청이 차단되는 지점
+
+| 요청 예시 | 차단 지점 | 결과 |
 | --- | --- | --- |
-| [DMZ](terraform/modules/demilitarized_zone/) | `10.0.0.0/16` | 인터넷 게이트웨이를 통해 VPN 연결을 받고, VPN 사용자의 원본 IP를 유지해 내부망으로 전달합니다. |
-| [검사망](terraform/modules/inspection_network/) | `10.2.0.0/16` | Network Firewall이 출발지 대역, 목적지, 포트와 연결 상태를 검사합니다. |
-| [내부망](terraform/modules/internal_network/) | `10.1.0.0/16` | 내부 Application Load Balancer(ALB)가 HTTPS 요청을 받아 사설 웹서버(EC2)로 전달합니다. |
+| 공격 실습 대역에서 웹서버로 SSH 접속 | 검사망 · AWS Network Firewall | SID `1000101`로 시도 기록, 기본 정책으로 `DROP` |
+| 내부 ALB로 보낸 요청이 차단 규칙에 일치 | 내부망 · AWS WAF | HTTP 403 응답 |
+| VPN 사용자가 웹서버 사설 IP로 직접 HTTPS 접속 | 내부망 · 웹서버 보안 그룹 | 연결 거부 |
 
 ### Transit Gateway를 사용한 이유
 
@@ -65,15 +79,15 @@ AWS Transit Gateway(TGW)로 세 VPC를 연결해 DMZ와 내부망 사이의 요�
 
 #### VPN 요청과 응답의 검사 경로
 
-그림의 ‘검사 전’과 ‘검사 후’는 [하나의 TGW에 구성한 두 라우팅 테이블](terraform/modules/transit_gateway/routing.tf)입니다. 요청과 응답 모두 두 단계를 거칩니다.
+그림의 ‘검사 전’과 ‘검사 후’는 하나의 TGW에 구성한 두 라우팅 테이블입니다. 요청과 응답 모두 두 단계를 거칩니다.
 
 | 방향 | 검사 전 라우팅 | 검사 후 라우팅 |
 | --- | --- | --- |
 | 요청 | DMZ → 검사망 | 검사망 → 내부망 VPC(`10.1.0.0/16`) |
-| 응답 | 내부망 → 검사망 | 검사망 → DMZ VPC → [OpenVPN 서버](terraform/modules/demilitarized_zone/routing.tf) → VPN 사용자(`10.8.0.0/16`) |
+| 응답 | 내부망 → 검사망 | 검사망 → DMZ VPC → OpenVPN 서버 → VPN 사용자(`10.8.0.0/16`) |
 
-- **대칭 라우팅** — [검사망 라우팅](terraform/modules/inspection_network/routing.tf)과 [TGW의 Appliance Mode](terraform/modules/transit_gateway/main.tf)를 설정해 같은 연결의 요청과 응답이 동일한 방화벽 엔드포인트를 지나도록 했습니다.
-- **VPN 사용자 IP 보존** — [OpenVPN](scripts/vpn/vpn-setup.sh)이 출발지 IP를 변환하지 않아 방화벽에서 관리 대역과 공격 실습 대역을 구분할 수 있습니다. VPN 사용자 대역은 DMZ 대역(`10.0.0.0/16`) 밖에 있으므로 TGW에 응답을 DMZ로 보내는 정적 경로를 추가했습니다.
+- **대칭 라우팅** — 검사망 라우팅과 TGW의 Appliance Mode를 설정해 같은 연결의 요청과 응답이 동일한 방화벽 엔드포인트를 지나도록 했습니다.
+- **VPN 사용자 IP 보존** — OpenVPN이 출발지 IP를 변환하지 않아 방화벽에서 관리 대역과 공격 실습 대역을 구분할 수 있습니다. VPN 사용자 대역은 DMZ 대역(`10.0.0.0/16`) 밖에 있으므로 TGW에 응답을 DMZ로 보내는 정적 경로를 추가했습니다.
 
 ## 보안 설계 및 접근 통제
 
@@ -90,9 +104,9 @@ OpenVPN은 팀원별 인증서를 기반으로 고정 VPN IP를 할당하여 관
 
 #### 보안 계층별 역할
 
-- **AWS Network Firewall** — 공격 실습 대역에서 내부망으로 TCP 연결을 시도하면 [기본 허용 규칙](terraform/modules/inspection_network/rules/base.rules.tftpl)을 먼저 확인합니다. 웹서버 SSH처럼 허용되지 않은 연결은 [기본 `DROP` 정책](terraform/modules/inspection_network/firewall.tf)이 차단합니다. [추가 탐지 규칙](terraform/modules/inspection_network/rules/detection.rules)을 켜면 해당 시도가 SID `1000101`로 ALERT 로그에 남습니다.
-- **네트워크 ACL 및 보안 그룹** — [서브넷 ACL](terraform/modules/internal_network/access_control_policy_nacl.tf)과 [웹서버 보안 그룹](terraform/modules/internal_network/access_control_policy_sg.tf)은 웹서버의 SSH 접속을 관리 대역으로 제한합니다. 웹서버 보안 그룹은 내부 ALB의 보안 그룹에서 오는 HTTPS 트래픽만 허용하므로 VPN 사용자는 웹서버의 사설 IP로 직접 HTTPS 연결을 할 수 없습니다.
-- **[AWS WAF](terraform/modules/internal_network/waf.tf)** — 내부 ALB에 연결한 WAF는 AWS 관리형 규칙(Common, SQLi, KnownBadInputs)으로 XSS, SQL 인젝션 등 웹 공격을 탐지·차단합니다. 무작위 대입 공격을 줄이기 위해 `/login.php`로 끝나는 경로의 POST 요청을 IP별로 집계합니다. [기본 제한 기준](terraform/modules/internal_network/variables.tf)은 로그인 성공 여부와 관계없이 60초당 10회입니다.
+- **AWS Network Firewall** — 공격 실습 대역에서 내부망으로 TCP 연결을 시도하면 기본 허용 규칙을 먼저 확인합니다. 웹서버 SSH처럼 허용되지 않은 연결은 기본 `DROP` 정책이 차단합니다. 추가 탐지 규칙을 켜면 해당 시도가 SID `1000101`로 ALERT 로그에 남습니다.
+- **네트워크 ACL 및 보안 그룹** — 서브넷 ACL과 웹서버 보안 그룹은 웹서버의 SSH 접속을 관리 대역으로 제한합니다. 웹서버 보안 그룹은 내부 ALB의 보안 그룹에서 오는 HTTPS 트래픽만 허용하므로 VPN 사용자는 웹서버의 사설 IP로 직접 HTTPS 연결을 할 수 없습니다.
+- **AWS WAF** — 내부 ALB에 연결한 WAF는 AWS 관리형 규칙(Common, SQLi, KnownBadInputs)으로 XSS, SQL 인젝션 등 웹 공격을 탐지·차단합니다. 무작위 대입 공격을 줄이기 위해 `/login.php`로 끝나는 경로의 POST 요청을 IP별로 집계합니다. 기본 제한 기준은 로그인 성공 여부와 관계없이 60초당 10회입니다.
 - **WAF 오탐 점검** — `COUNT` 모드에서는 Common, SQLi, 로그인 요청 제한 규칙에 일치한 요청을 차단하지 않고 집계해 정상 요청이 포함되는지 확인합니다. 이때도 KnownBadInputs 규칙에 해당하는 요청은 차단합니다.
 
 ### 내부망 외부 통신과 데이터 보호
@@ -121,11 +135,11 @@ flowchart TD
 
 </details>
 
-- [S3 엔드포인트 정책](terraform/modules/internal_network/endpoints.tf)은 `s3_read_object_arns`에 등록한 객체의 `GetObject`만 허용합니다. 목록이 비어 있으면 모든 S3 요청을 거부합니다.
+- S3 엔드포인트 정책은 `s3_read_object_arns`에 등록한 객체의 `GetObject`만 허용합니다. 목록이 비어 있으면 모든 S3 요청을 거부합니다.
 - `scenario7_route`만 켜면 인터넷 경로가 생겨도 송신 보안 그룹이 연결을 거부합니다. 추가 규칙의 SID `1000201`은 방화벽까지 도달한 내부망의 인터넷 송신을 차단합니다.
 - `install_mode`는 골든 AMI를 쓸 수 없을 때만 사용합니다. 설치가 끝나면 `false`로 되돌려 임시 경로와 HTTP·HTTPS 허용 규칙을 제거합니다.
 
-[고객 관리형 KMS 키](terraform/encryption.tf)로 VPN·웹서버의 루트 볼륨, CloudWatch 로그 그룹과 CloudTrail·Config 기록을 암호화합니다.
+고객 관리형 KMS 키로 VPN·웹서버의 루트 볼륨, CloudWatch 로그 그룹과 CloudTrail·Config 기록을 암호화합니다.
 
 ## 위협 탐지 및 모니터링
 
@@ -149,17 +163,17 @@ flowchart TD
     class FN,SLACK notify
 ```
 
-| [CloudWatch 알람](terraform/modules/security_monitoring/alarms.tf) | 기본 임계값 |
+| CloudWatch 알람 | 기본 임계값 |
 | --- | --- |
 | WAF 차단 | 1분간 1건 이상 |
 | Network Firewall 탐지 | 1분간 1건 이상 |
 | Network Firewall 차단 | 1분간 5건 이상 |
 
-방화벽 알람을 받으면 [Lambda](terraform/modules/alerting/lambda_src/slack_notifier.py)가 최근 5분의 관련 로그를 조회해 규칙, 출발지 IP, 목적지 IP 또는 요청 경로를 요약합니다. 같은 알람이 `ALARM` 상태를 유지하는 동안에는 건별로 다시 보내지 않습니다.
+방화벽 알람을 받으면 Lambda가 최근 5분의 관련 로그를 조회해 규칙, 출발지 IP, 목적지 IP 또는 요청 경로를 요약합니다. 같은 알람이 `ALARM` 상태를 유지하는 동안에는 건별로 다시 보내지 않습니다.
 
 **조사용 기록**도 별도로 남깁니다. CloudWatch Logs는 WAF와 방화벽 ALERT 외에도 Network Firewall FLOW, 세 VPC의 Flow Logs, OpenVPN 서버 로그, CloudTrail 관리 이벤트를 30일간 보관합니다. CloudTrail 관리 이벤트는 S3에도 저장합니다. AWS Config를 켜면 같은 버킷의 `config/` 경로에 구성 이력을 저장합니다.
 
-[관리형 탐지 서비스와 알림](docs/step6_detection-setup.md#알림-연동)은 선택적으로 활성화합니다. GuardDuty를 사용할 때는 알림 Lambda도 켜야 합니다. 방화벽 알람을 받으려면 SNS 구독을 추가로 활성화합니다. Security Hub CSPM은 AWS Config를 기반으로 FSBP와 CIS 표준을 점검하고, IAM Access Analyzer는 계정 외부에 허용한 접근 권한을 분석합니다.
+관리형 탐지 서비스와 알림은 선택적으로 활성화합니다. GuardDuty를 사용할 때는 알림 Lambda도 켜야 합니다. 방화벽 알람을 받으려면 SNS 구독을 추가로 활성화합니다. Security Hub CSPM은 AWS Config를 기반으로 FSBP와 CIS 표준을 점검하고, IAM Access Analyzer는 계정 외부에 허용한 접근 권한을 분석합니다.
 
 ## 공격 시나리오 및 검증
 
@@ -196,8 +210,8 @@ flowchart LR
 | 02 | SSH·로그인 무작위 대입(hydra) | Network Firewall·WAF | 공격 실습 대역 SSH 거부, 로그인 한도 초과 시 차단 | 관리 대역과 SSH 결과 비교, WAF의 `login-rate-limit` 확인 |
 | 03 | SQLi·XSS | WAF 관리형 규칙 | 차단 대상 요청에 HTTP 403 반환 | Web ACL 연결 전후에 같은 요청의 응답과 WAF 로그 비교 |
 | 04 | 취약한 Terraform 설정 | Checkov | 보안 검사 실패 | GitHub Actions에서 실패한 검사 ID와 리소스 확인 |
-| 05 | 웹서버의 외부 접근 | 라우팅·S3 엔드포인트 | 일반 인터넷 접근 불가, 승인 객체 읽기 가능 | 기본 경로 유무와 [서명 URL](docs/step3_s3-approved-object.md)로 공지 파일을 읽은 결과 확인 |
-| 06 | 합성 계좌·주민번호 필드 조회 시도 | WAF SQLi 규칙 | 데이터 조회 전에 요청 차단 | [웹앱 비교 절차](scripts/web/README.md)로 연결 전 조회 화면과 연결 후 403 비교 |
+| 05 | 웹서버의 외부 접근 | 라우팅·S3 엔드포인트 | 일반 인터넷 접근 불가, 승인 객체 읽기 가능 | 기본 경로 유무와 서명 URL로 공지 파일을 읽은 결과 확인 |
+| 06 | 합성 계좌·주민번호 필드 조회 시도 | WAF SQLi 규칙 | 데이터 조회 전에 요청 차단 | 웹앱 비교 절차로 연결 전 조회 화면과 연결 후 403 비교 |
 | 07 | 인터넷 기본 경로만 추가 | 웹서버 송신 보안 그룹 | 경로가 있어도 외부 연결 거부 | 경로 추가 여부와 VPC Flow Logs의 `REJECT` 확인 |
 | 08 | 웹서버 사설 IP로 ALB 우회 | 웹서버 수신 보안 그룹 | ALB 경유 HTTPS만 허용 | 같은 VPN에서 ALB DNS와 웹서버 사설 IP 접속 결과 비교 |
 
@@ -206,20 +220,39 @@ flowchart LR
 [Terraform CI](.github/workflows/terraform-ci.yml)는 PR, `main` 브랜치 푸시 또는 수동 실행 시 두 작업을 수행합니다.
 
 - **인프라 코드** — `terraform fmt -check -recursive`, 백엔드를 연결하지 않는 `init`, `validate`, Checkov 보안 검사를 실행합니다.
-- **Slack 알림** — [Lambda 단위 테스트](terraform/modules/alerting/tests/)를 실행합니다.
+- **Slack 알림** — Lambda 단위 테스트를 실행합니다.
 
 CI에는 `plan`과 `apply`가 포함되지 않습니다. 실제 AWS 리소스 변경과 트래픽 처리 결과는 배포 계획과 시연 로그에서 확인합니다.
 
 ## 저장소 구조
 
-[`terraform/main.tf`](terraform/main.tf)에서 다음 8개 모듈을 연결합니다.
+[`terraform/main.tf`](terraform/main.tf)에서 8개 인프라 모듈을 연결합니다. 주요 파일과 디렉터리는 다음과 같습니다.
 
-| 영역 | 모듈과 역할 |
-| --- | --- |
-| 망분리 | [DMZ와 VPN](terraform/modules/demilitarized_zone/) · [TGW 라우팅](terraform/modules/transit_gateway/) · [검사망과 방화벽](terraform/modules/inspection_network/) · [내부망과 웹 서비스](terraform/modules/internal_network/) |
-| 보안 운영 | [로그 수집](terraform/modules/logging/) · [지표·알람·대시보드](terraform/modules/security_monitoring/) · [Slack 알림](terraform/modules/alerting/) · [관리형 탐지](terraform/modules/detection/) |
-
-[`docs/`](docs/)에는 배포 전 준비 절차가, [`scripts/vpn/`](scripts/vpn/)과 [`scripts/web/`](scripts/web/)에는 VPN 서버 설정과 웹앱 구축에 쓰는 스크립트 및 문서가 있습니다. [`.agents/skills/`](.agents/skills/)에는 방화벽 검증, Checkov 예외 관리, PR 작성 절차를 정리했습니다.
+```text
+aws-threat-traffic-detection/
+├── .agents/skills/                 # 방화벽 검증, Checkov 예외 관리, PR 작성 절차
+├── .github/workflows/
+│   └── terraform-ci.yml            # Terraform 보안 검사 및 Lambda 테스트
+├── docs/                           # 배포 및 시연 준비 문서
+├── scripts/
+│   ├── vpn/                        # OpenVPN 설치 및 접속 확인
+│   └── web/                        # 웹서버(EC2) 및 DVWA 구축
+├── terraform/
+│   ├── main.tf                     # 인프라 모듈 연결
+│   ├── variables.tf                # 배포 변수
+│   ├── demo.tfvars.example         # 시연용 변수 예시
+│   ├── backend.tf                  # S3 원격 상태 관리
+│   └── modules/
+│       ├── demilitarized_zone/     # DMZ 및 VPN
+│       ├── inspection_network/     # 검사망 및 방화벽
+│       ├── internal_network/       # 내부망 및 웹 서비스
+│       ├── transit_gateway/        # 망간 라우팅
+│       ├── logging/                # 로그 수집
+│       ├── security_monitoring/    # 지표, 알람 및 대시보드
+│       ├── alerting/               # Slack 알림
+│       └── detection/              # 관리형 위협 탐지
+└── README.md
+```
 
 ## 시연 환경 구축 및 검증
 
@@ -286,7 +319,7 @@ terraform -chdir=terraform apply -var-file="$HOME/cnb-demo.tfvars"
 
 ## 팀 구성 및 역할
 
-**CNB(클라우드 맥주 아닙니다)** 팀의 [VPN 대역 배정](docs/step5_vpn-certificates.md)과 시연 역할입니다.
+**CNB(클라우드 맥주 아닙니다)** 팀의 VPN 대역 배정과 시연 역할입니다.
 
 | 구분 | 팀원 | 시연 역할 |
 | --- | --- | --- |
