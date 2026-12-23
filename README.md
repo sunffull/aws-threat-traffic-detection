@@ -196,22 +196,18 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A["01 포트 스캔"] --> FW["Network Firewall"]
-    B["02 무작위 대입"] -->|SSH| FW
-    B -->|웹 로그인| WAF["AWS WAF"]
-    C["03 SQLi · XSS"] --> WAF
-    F["06 합성 정보 노출 시도"] --> WAF
-    D["04 취약한 인프라 코드"] --> CI["Checkov"]
-    E["05 내부망 외부 접근"] --> RT["라우팅 · S3 정책"]
-    G["07 인터넷 경로 추가"] --> SG["웹서버 보안 그룹"]
-    H["08 ALB 우회"] --> SG
-    FW --> ALERT["탐지 로그 · 기본 DROP"]
-    WAF --> BLOCK["HTTP 403"]
-    CI --> FAIL["CI 실패"]
-    RT --> LIMIT["일반 인터넷 경로 없음<br/>승인 객체만 읽기"]
-    SG --> REJECT["연결 거부"]
+    S1["01 포트 스캔"] --> F1["Network Firewall"] --> R1["탐지 · DROP"]
+    S2["02 무작위 대입"] --> F2["Network Firewall"] --> R2A["SSH 차단"]
+    S2 --> W2["AWS WAF"] --> R2B["웹 로그인 제한"]
+    S3["03 SQLi · XSS"] --> W3["AWS WAF"] --> R3["HTTP 403"]
+    S4["04 Terraform<br/>보안 설정 오류"] --> C4["Checkov"] --> R4["CI 실패"]
+    S5["05 외부 통신"] --> T5["라우팅<br/>S3 정책"] --> R5["인터넷 차단<br/>승인 객체 읽기"]
+    S6["06 합성 정보<br/>조회 시도"] --> W6["AWS WAF"] --> R6["HTTP 403"]
+    S7["07 경로 추가"] --> G7["송신 보안 그룹"] --> R7["외부 연결 거부"]
+    S8["08 ALB 우회"] --> G8["수신 보안 그룹"] --> R8["직접 HTTPS<br/>연결 거부"]
+
     classDef control fill:#dbeafe,stroke:#2563eb,color:#172554
-    class FW,WAF,CI,RT,SG control
+    class F1,F2,W2,W3,C4,T5,W6,G7,G8 control
 ```
 
 </details>
