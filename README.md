@@ -28,9 +28,14 @@
 
 ## 시스템 아키텍처
 
-아래 그림은 [시연 단계별 설정](#시연-단계별-설정)에 따라 방화벽 추가 탐지 규칙과 WAF를 활성화한 뒤의 **허용 경로**입니다. 보라색 상자 두 개는 하나의 Transit Gateway(TGW)가 검사 전후에 수행하는 라우팅을 나타냅니다.
+아래 그림은 [시연 단계별 설정](#시연-단계별-설정)에 따라 방화벽 추가 탐지 규칙과 WAF를 활성화한 뒤의 **요청 경로와 차단 지점**입니다. 보라색 상자 두 개는 하나의 Transit Gateway(TGW)가 검사 전후에 수행하는 라우팅을 나타냅니다.
 
-VPN 사용자는 인터넷 게이트웨이(IGW)를 통해 DMZ의 OpenVPN 서버에 접속합니다. 검사망을 통과한 뒤 **실선**은 내부 Application Load Balancer(ALB)를 거치는 웹 요청(HTTPS)을, **점선**은 관리 대역에서 웹서버로 직접 연결하는 SSH 접속을 나타냅니다.
+VPN 사용자는 인터넷 게이트웨이(IGW)를 통해 DMZ의 OpenVPN 서버에 접속합니다. 검사망을 통과한 뒤에는 접속 방식에 따라 경로가 나뉩니다.
+
+- **HTTPS(443)** — 내부 Application Load Balancer(ALB)에서 AWS WAF의 검사를 거칩니다. 웹서버 사설 IP로 직접 보낸 HTTPS 요청은 웹서버 보안 그룹이 거부합니다.
+- **SSH(22) · 점선** — 관리 대역에서는 ALB를 거치지 않고 웹서버 사설 IP로 직접 접속합니다. 로그인하려면 SSH 개인키가 필요합니다.
+
+그림의 **빨간색 상자**는 각 보안 계층에서 요청을 차단한 결과입니다.
 
 ```mermaid
 flowchart TB
@@ -40,22 +45,29 @@ flowchart TB
     end
     PRE["TGW · 검사 전 라우팅"]
     subgraph INS["검사망 VPC · 10.2.0.0/16"]
-        FW["AWS Network Firewall<br/>출발지 · 목적지 · 포트 검사"]
+        direction LR
+        FW["AWS Network Firewall"] -->|공격 실습 대역 SSH 등| DROP["미허용 트래픽 차단<br/>DROP"]
     end
     POST["TGW · 검사 후 라우팅"]
     subgraph APP["내부망 VPC · 10.1.0.0/16"]
         ALB["내부 ALB · AWS WAF"]
+        ALB -->|WAF 차단| BLOCK["HTTP 403"]
+        DIRECT["직접 접속 시도<br/>웹서버 보안 그룹"]
         WEB["웹서버(EC2)<br/>CNB 웹앱 · MariaDB"]
         ALB -->|허용 · HTTPS 443| WEB
+        DIRECT -.->|관리 대역 SSH 22| WEB
+        DIRECT -->|직접 HTTPS 443| DENY["보안 그룹 접근 거부"]
     end
     PC -->|IGW · UDP 1194| DMZ
-    DMZ --> PRE --> INS --> POST
+    DMZ --> PRE --> INS -->|허용| POST
     POST -->|HTTPS 443| ALB
-    POST -.->|SSH 22 · 관리 대역만 허용| WEB
+    POST -->|웹서버 사설 IP| DIRECT
 
     classDef resource fill:#ffffff,stroke:#64748b,color:#0f172a
     classDef route fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    class PC,VPN,FW,ALB,WEB resource
+    classDef reject fill:#fef2f2,stroke:#dc2626,color:#991b1b
+    class DROP,BLOCK,DENY reject
+    class PC,VPN,FW,ALB,DIRECT,WEB resource
     class PRE,POST route
     style DMZ fill:#eff6ff,stroke:#3b82f6,color:#1e40af
     style INS fill:#fffbeb,stroke:#d97706,color:#92400e
