@@ -1,69 +1,237 @@
-# aws-threat-traffic-detection
+# AWS Threat Traffic Detection
 
-보안시스템 운영과 활용 과목에서 악성 트래픽 탐지 및 차단 환경을 구현한 프로젝트입니다. 가상 은행 CNB의 웹 서비스를 AWS에 올리고, 외부 접속 구간과 내부망을 나눈 망분리 구조에서 공격 트래픽을 탐지하고 차단하는 환경을 Terraform으로 구성했습니다. 2026년 12월 3일 팀 시연은 이 환경에서 진행했습니다.
+![AWS 서울 리전](https://img.shields.io/badge/AWS-ap--northeast--2-232F3E)
+![Terraform](https://img.shields.io/badge/Terraform-1.16.4-7B42BC)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-Checkov-0969DA)
 
-- 팀: CNB(클라우드 맥주 아닙니다) — 김도훈, 김민우, 김세진, 김해찬, 도승민(조장)
-- 리전: 서울(`ap-northeast-2`)
-- 도구: Terraform `~> 1.16.4`, AWS provider `~> 6.66`, GitHub Actions(Terraform CI·Checkov)
+**AWS 기반 금융 인프라 망분리 및 악성 트래픽 탐지·차단 시스템**
 
-## 무엇을 만들었나
+[시스템 아키텍처](#시스템-아키텍처) · [위협 탐지 및 모니터링](#위협-탐지-및-모니터링) · [공격 시나리오 및 검증](#공격-시나리오-및-검증) · [시연 환경 구축 및 검증](#시연-환경-구축-및-검증)
 
-구성은 VPC 3개와 Transit Gateway(TGW)입니다. 팀원은 VPN으로 DMZ에 들어오고 내부망의 웹서버에는 기본 설정에서 인터넷 경로가 없습니다(전자금융감독규정 제15조①3호). DMZ와 내부망 사이를 오가는 트래픽은 TGW의 검사 전·후 라우팅 테이블을 따라 검사망의 AWS Network Firewall을 반드시 지납니다.
+## 프로젝트 개요
+
+가상 은행 CNB의 웹 서비스를 AWS에 구축하고, 내부망으로 들어오는 악성 트래픽을 공격 유형별로 탐지·차단하는 과정을 검증합니다.
+
+[전자금융감독규정 제15조 제1항 제3호](https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulId=21828&efYd=0)의 망분리 원칙을 참고해 세 개의 VPC로 DMZ·검사망·내부망을 논리적으로 분리했습니다. AWS Network Firewall은 망간 트래픽을, AWS WAF는 내부 로드 밸런서로 들어오는 웹 요청을 검사합니다.
+
+망간 통신, 웹 공격, 데이터 접근, 인프라 코드를 다루는 [8개 검증 시나리오](#공격-시나리오-및-검증)를 구성했습니다. 공격 시에는 로그와 Slack 알림을 통해 요청 경로와 차단 지점을 확인합니다.
+
+## 기술 스택
+
+| 영역 | 사용 기술 |
+| --- | --- |
+| 인프라 | AWS 서울 리전(`ap-northeast-2`), [Terraform `~> 1.16.4` · AWS provider `~> 6.66`](terraform/versions.tf), S3 원격 상태 저장소 |
+| 네트워크·접근 통제 | VPC, Transit Gateway, OpenVPN, Network Firewall, ALB, AWS WAF |
+| 웹 실습 환경 | Ubuntu, Apache, PHP, MariaDB, DVWA |
+| 모니터링·알림 | CloudWatch, CloudTrail, GuardDuty, EventBridge, SNS, Lambda, Slack |
+| 코드 검증 | GitHub Actions, Checkov, Python unittest |
+
+## 시스템 아키텍처
+
+아래 그림은 **Network Firewall의 추가 탐지 규칙과 내부 ALB의 WAF를 연결한 시연 단계**에서 요청이 이동하는 경로입니다. [시연 단계별 설정](#시연-단계별-설정)에서 최초 배포와의 차이를 확인할 수 있습니다.
 
 ```mermaid
-flowchart LR
-  user["팀원 PC<br/>OpenVPN 클라이언트"]
-  subgraph DMZ["DMZ VPC 10.0.0.0/16"]
-    vpn["VPN 서버"]
-    gw["인터넷 게이트웨이<br/>NAT 게이트웨이(설치 모드 경로용)"]
-  end
-  tgw(("Transit Gateway"))
-  subgraph INS["검사망 VPC 10.2.0.0/16"]
-    nfw["AWS Network Firewall"]
-  end
-  subgraph INT["내부망 VPC 10.1.0.0/16"]
-    alb["내부 ALB + AWS WAF"]
-    web["웹서버<br/>DVWA·CNB 화면"]
-    s3ep["S3 게이트웨이 엔드포인트"]
-  end
-  user -- "UDP 1194" --> vpn
-  vpn --> tgw
-  tgw -- "검사 전" --> nfw
-  nfw -- "검사 후" --> tgw
-  tgw --> alb
-  alb -- "HTTPS 443" --> web
-  web -. "승인 객체만 GetObject" .-> s3ep
+flowchart TD
+    PC["팀원 PC · VPN 인증서"] -->|UDP 1194| VPN["DMZ VPC · OpenVPN EC2<br/>인증서별 고정 IP 할당"]
+    VPN --> PRE["TGW · 검사 전 라우팅"]
+    PRE --> FW["검사망 VPC<br/>AWS Network Firewall"]
+    FW -->|허용| POST["TGW · 검사 후 라우팅"]
+    FW -->|공격 실습 대역 SSH 등| DROP["미허용 TCP 시도 탐지<br/>기본 정책으로 DROP"]
+    POST -->|HTTPS 443| ALB["내부 ALB · AWS WAF"]
+    POST -->|관리 대역 SSH 22| WEB
+    POST -->|웹서버로 직접 HTTPS| DENY["웹서버 보안 그룹<br/>연결 거부"]
+    ALB -->|차단 규칙 일치| BLOCK["HTTP 403"]
+    ALB -->|허용 · HTTPS 443| WEB["내부망 VPC · 웹서버(EC2)<br/>CNB 웹앱 · MariaDB"]
+    classDef inspect fill:#fef3c7,stroke:#b45309,color:#78350f
+    classDef reject fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    classDef service fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    class FW,ALB inspect
+    class DROP,BLOCK,DENY reject
+    class VPN,WEB service
 ```
 
-네트워크·웹·데이터·코드 계층마다 막는 장치가 다릅니다.
-
-| 계층 | 장치 | 하는 일 |
+| 네트워크 | 대역 | 역할 |
 | --- | --- | --- |
-| 네트워크(L3/L4) | Security Group·NACL | 웹서버는 HTTPS를 ALB에서만, SSH를 관리 VPN 대역에서만 받음 |
-| 네트워크(L3/L4) | AWS Network Firewall | 기본 통행 규칙 외 차단, 공격 대역 TCP 시도 탐지(SID 1000101), 내부망→인터넷 차단(SID 1000201). SID 규칙은 `enable_firewall_detection_rules = true`일 때 연결 |
-| 웹(L7) | AWS WAF | AWS 관리형 규칙(Common·SQLi·KnownBadInputs)과 로그인 시도 횟수 제한. KnownBadInputs는 항상 차단, 나머지는 `waf_rule_action_mode`(기본 BLOCK)를 따름 |
-| 데이터 | S3 엔드포인트 정책 | tfvars에 적은 승인 객체의 `GetObject`만 허용 |
-| 코드 | Checkov(GitHub Actions) | 취약한 Terraform 설정이 들어오면 CI 실패 |
+| [DMZ](terraform/modules/demilitarized_zone/) | `10.0.0.0/16` | 인터넷 게이트웨이를 통해 VPN 연결을 받고, VPN 사용자의 원본 IP를 유지해 내부망으로 전달합니다. |
+| [검사망](terraform/modules/inspection_network/) | `10.2.0.0/16` | Network Firewall이 출발지 대역, 목적지, 포트와 연결 상태를 검사합니다. |
+| [내부망](terraform/modules/internal_network/) | `10.1.0.0/16` | 내부 Application Load Balancer(ALB)가 HTTPS 요청을 받아 사설 웹서버(EC2)로 전달합니다. |
 
-로그는 공유 고객 관리형 KMS 키로 암호화하고 CloudWatch 로그 그룹은 30일 보관합니다. GuardDuty·Security Hub CSPM·IAM Access Analyzer는 변수로 켜고 끕니다. 로그와 알림은 아래처럼 흐릅니다.
+### Transit Gateway를 사용한 이유
+
+AWS Transit Gateway(TGW)로 세 VPC를 연결해 DMZ와 내부망 사이의 요청과 응답이 모두 검사망을 거치도록 구성했습니다.
+
+- **중앙집중식 보안 관리** — 검사망의 AWS Network Firewall에서 망간 통신의 허용·차단 규칙을 한곳에서 관리하고, 양방향 트래픽의 검사 결과를 확인합니다.
+- **VPC 확장성** — 새 VPC를 TGW에 연결하고 왕복 경로와 보안 규칙을 추가하면, VPC마다 방화벽을 따로 배포하지 않고 기존 검사망을 공유할 수 있습니다.
+
+#### VPN 요청과 응답의 검사 경로
+
+그림의 ‘검사 전’과 ‘검사 후’는 [하나의 TGW에 구성한 두 라우팅 테이블](terraform/modules/transit_gateway/routing.tf)입니다. 요청과 응답 모두 두 단계를 거칩니다.
+
+| 방향 | 검사 전 라우팅 | 검사 후 라우팅 |
+| --- | --- | --- |
+| 요청 | DMZ → 검사망 | 검사망 → 내부망 VPC(`10.1.0.0/16`) |
+| 응답 | 내부망 → 검사망 | 검사망 → DMZ VPC → [OpenVPN 서버](terraform/modules/demilitarized_zone/routing.tf) → VPN 사용자(`10.8.0.0/16`) |
+
+- **대칭 라우팅** — [검사망 라우팅](terraform/modules/inspection_network/routing.tf)과 [TGW의 Appliance Mode](terraform/modules/transit_gateway/main.tf)를 설정해 같은 연결의 요청과 응답이 동일한 방화벽 엔드포인트를 지나도록 했습니다.
+- **VPN 사용자 IP 보존** — [OpenVPN](scripts/vpn/vpn-setup.sh)이 출발지 IP를 변환하지 않아 방화벽에서 관리 대역과 공격 실습 대역을 구분할 수 있습니다. VPN 사용자 대역은 DMZ 대역(`10.0.0.0/16`) 밖에 있으므로 TGW에 응답을 DMZ로 보내는 정적 경로를 추가했습니다.
+
+## 보안 설계 및 접근 통제
+
+### VPN 사용자와 웹 요청
+
+OpenVPN은 팀원별 인증서를 기반으로 고정 VPN IP를 할당하여 관리 대역과 공격 실습 대역을 구분합니다.
+
+분할 터널링(Split Tunneling)을 적용하여 내부망(`10.1.0.0/16`)으로 향하는 트래픽만 VPN을 거치도록 구성했습니다. 일반 인터넷 접속은 팀원 PC의 기존 네트워크를 이용합니다. 실습 환경의 제약으로 관리 단말기의 물리적 망분리는 구현 범위에서 제외했습니다.
+
+| VPN 대역 | 내부 ALB HTTPS | 웹서버 SSH | 웹서버 직접 HTTPS |
+| --- | --- | --- | --- |
+| 관리 `10.8.0.0/24` | 허용 | SSH 키로 접속 | 거부 |
+| 공격 실습 `10.8.1.0/24` | 허용 | 거부 | 거부 |
+
+#### 보안 계층별 역할
+
+- **AWS Network Firewall** — 공격 실습 대역에서 내부망으로 TCP 연결을 시도하면 [기본 허용 규칙](terraform/modules/inspection_network/rules/base.rules.tftpl)을 먼저 확인합니다. 웹서버 SSH처럼 허용되지 않은 연결은 [기본 `DROP` 정책](terraform/modules/inspection_network/firewall.tf)이 차단합니다. [추가 탐지 규칙](terraform/modules/inspection_network/rules/detection.rules)을 켜면 해당 시도가 SID `1000101`로 ALERT 로그에 남습니다.
+- **네트워크 ACL 및 보안 그룹** — [서브넷 ACL](terraform/modules/internal_network/access_control_policy_nacl.tf)과 [웹서버 보안 그룹](terraform/modules/internal_network/access_control_policy_sg.tf)은 웹서버의 SSH 접속을 관리 대역으로 제한합니다. 웹서버 보안 그룹은 내부 ALB의 보안 그룹에서 오는 HTTPS 트래픽만 허용하므로 VPN 사용자는 웹서버의 사설 IP로 직접 HTTPS 연결을 할 수 없습니다.
+- **[AWS WAF](terraform/modules/internal_network/waf.tf)** — 내부 ALB에 연결한 WAF는 AWS 관리형 규칙(Common, SQLi, KnownBadInputs)으로 XSS, SQL 인젝션 등 웹 공격을 탐지·차단합니다. 무작위 대입 공격을 줄이기 위해 `/login.php`로 끝나는 경로의 POST 요청을 IP별로 집계합니다. [기본 제한 기준](terraform/modules/internal_network/variables.tf)은 로그인 성공 여부와 관계없이 60초당 10회입니다.
+- **WAF 오탐 점검** — `COUNT` 모드에서는 Common, SQLi, 로그인 요청 제한 규칙에 일치한 요청을 차단하지 않고 집계해 정상 요청이 포함되는지 확인합니다. 이때도 KnownBadInputs 규칙에 해당하는 요청은 차단합니다.
+
+### 내부망 외부 통신과 데이터 보호
+
+웹서버(EC2)에는 공인 IP가 없습니다. 패키지와 DVWA는 별도 빌드 환경에서 골든 AMI에 미리 설치하므로 평소에는 인터넷 기본 경로가 필요 없습니다. 합성 고객 데이터는 웹서버의 MariaDB에 두고, S3 접근 실습에는 별도 공지 파일을 사용합니다.
+
+<details>
+<summary>승인된 S3 객체와 인터넷 목적지의 처리 경로 보기</summary>
+
+```mermaid
+flowchart TD
+    WEB["내부 웹서버(EC2)"] -->|S3 HTTPS| EP["S3 게이트웨이 엔드포인트"]
+    EP -->|승인된 객체 읽기| READ["GetObject 허용"]
+    EP -->|그 외| DENY["정책으로 거부"]
+    WEB -->|일반 인터넷| MODE{"운영 설정"}
+    MODE -->|기본| NONE["기본 경로 없음"]
+    MODE -->|시나리오 7| SG["경로만 추가<br/>송신 보안 그룹에서 거부"]
+    MODE -->|설치 모드| FW["HTTP·HTTPS 임시 허용<br/>TGW → 방화벽 → TGW"]
+    FW --> NAT["DMZ NAT 게이트웨이<br/>→ 인터넷 게이트웨이"]
+    NAT --> NET["패키지 저장소"]
+    classDef reject fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    classDef allow fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    class NONE,SG,DENY reject
+    class READ allow
+```
+
+</details>
+
+- [S3 엔드포인트 정책](terraform/modules/internal_network/endpoints.tf)은 `s3_read_object_arns`에 등록한 객체의 `GetObject`만 허용합니다. 목록이 비어 있으면 모든 S3 요청을 거부합니다.
+- `scenario7_route`만 켜면 인터넷 경로가 생겨도 송신 보안 그룹이 연결을 거부합니다. 추가 규칙의 SID `1000201`은 방화벽까지 도달한 내부망의 인터넷 송신을 차단합니다.
+- `install_mode`는 골든 AMI를 쓸 수 없을 때만 사용합니다. 설치가 끝나면 `false`로 되돌려 임시 경로와 HTTP·HTTPS 허용 규칙을 제거합니다.
+
+[고객 관리형 KMS 키](terraform/encryption.tf)로 VPN·웹서버의 루트 볼륨, CloudWatch 로그 그룹과 CloudTrail·Config 기록을 암호화합니다.
+
+## 위협 탐지 및 모니터링
+
+방화벽 알림은 **CloudWatch 알람이 `ALARM` 상태로 전환될 때** 전송합니다. GuardDuty는 심각도 7 이상의 탐지 결과를 EventBridge로 전달합니다. 두 경로 모두 알림용 Lambda를 호출합니다.
+
+```mermaid
+flowchart TD
+    WAF["WAF 요청 로그"] --> LOG["CloudWatch Logs<br/>지표 필터"]
+    NFW["Network Firewall<br/>ALERT 로그"] --> LOG
+    LOG --> DASH["대시보드<br/>차단률 · 시나리오별 추이"]
+    LOG --> ALARM["CloudWatch 알람<br/>1분 단위 평가"]
+    ALARM -->|ALARM 전환| SNS["SNS"]
+    GD["GuardDuty"] -->|심각도 7 이상| EB["EventBridge"]
+    SNS --> FN["알림 Lambda"]
+    EB --> FN
+    SSM["SSM Parameter Store"] -. 웹훅 주소 .-> FN
+    FN --> SLACK["Slack 보안 알림"]
+    classDef event fill:#fef3c7,stroke:#b45309,color:#78350f
+    classDef notify fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    class WAF,NFW,GD event
+    class FN,SLACK notify
+```
+
+| [CloudWatch 알람](terraform/modules/security_monitoring/alarms.tf) | 기본 임계값 |
+| --- | --- |
+| WAF 차단 | 1분간 1건 이상 |
+| Network Firewall 탐지 | 1분간 1건 이상 |
+| Network Firewall 차단 | 1분간 5건 이상 |
+
+방화벽 알람을 받으면 [Lambda](terraform/modules/alerting/lambda_src/slack_notifier.py)가 최근 5분의 관련 로그를 조회해 규칙, 출발지 IP, 목적지 IP 또는 요청 경로를 요약합니다. 같은 알람이 `ALARM` 상태를 유지하는 동안에는 건별로 다시 보내지 않습니다.
+
+**조사용 기록**도 별도로 남깁니다. CloudWatch Logs는 WAF와 방화벽 ALERT 외에도 Network Firewall FLOW, 세 VPC의 Flow Logs, OpenVPN 서버 로그, CloudTrail 관리 이벤트를 30일간 보관합니다. CloudTrail 관리 이벤트는 S3에도 저장합니다. AWS Config를 켜면 같은 버킷의 `config/` 경로에 구성 이력을 저장합니다.
+
+[관리형 탐지 서비스와 알림](docs/step6_detection-setup.md#알림-연동)은 선택적으로 활성화합니다. GuardDuty를 사용할 때는 알림 Lambda도 켜야 합니다. 방화벽 알람을 받으려면 SNS 구독을 추가로 활성화합니다. Security Hub CSPM은 AWS Config를 기반으로 FSBP와 CIS 표준을 점검하고, IAM Access Analyzer는 계정 외부에 허용한 접근 권한을 분석합니다.
+
+## 공격 시나리오 및 검증
+
+아래 표는 시연 환경에서 확인할 **기대 결과와 판정 기준**입니다. 예를 들어 시나리오 3과 8은 모두 HTTPS 요청이지만, WAF에서 차단하면 HTTP 403 응답이 오고 웹서버 보안 그룹에서 거부하면 연결 자체가 성립하지 않습니다.
+
+<details>
+<summary>시나리오 8개와 방어 장치의 관계 보기</summary>
 
 ```mermaid
 flowchart LR
-  logs["Network Firewall ALERT·FLOW<br/>WAF 로그<br/>VPC Flow Logs<br/>CloudTrail"]
-  store["CloudWatch Logs·S3 로그 버킷"]
-  mon["지표 필터·알람·대시보드"]
-  sns["SNS"]
-  lambda["Slack 알림 Lambda"]
-  slack["Slack"]
-  gd["GuardDuty<br/>심각도 7 이상"]
-  eb["EventBridge"]
-  logs --> store --> mon --> sns --> lambda --> slack
-  gd --> eb --> lambda
+    A["01 포트 스캔"] --> FW["Network Firewall"]
+    B["02 무작위 대입"] -->|SSH| FW
+    B -->|웹 로그인| WAF["AWS WAF"]
+    C["03 SQLi · XSS"] --> WAF
+    F["06 합성 정보 노출 시도"] --> WAF
+    D["04 취약한 인프라 코드"] --> CI["Checkov"]
+    E["05 내부망 외부 접근"] --> RT["라우팅 · S3 정책"]
+    G["07 인터넷 경로 추가"] --> SG["웹서버 보안 그룹"]
+    H["08 ALB 우회"] --> SG
+    FW --> ALERT["탐지 로그 · 기본 DROP"]
+    WAF --> BLOCK["HTTP 403"]
+    CI --> FAIL["CI 실패"]
+    RT --> LIMIT["일반 인터넷 경로 없음<br/>승인 객체만 읽기"]
+    SG --> REJECT["연결 거부"]
+    classDef control fill:#dbeafe,stroke:#2563eb,color:#172554
+    class FW,WAF,CI,RT,SG control
 ```
+
+</details>
+
+| 번호 | 시나리오 | 검증 대상 | 기대 결과 | 확인 방법 |
+| --- | --- | --- | --- | --- |
+| 01 | 포트 스캔(nmap) | Network Firewall | 미허용 TCP 시도 탐지 | ALERT 로그에서 SID `1000101`과 출발지 IP 확인 |
+| 02 | SSH·로그인 무작위 대입(hydra) | Network Firewall·WAF | 공격 실습 대역 SSH 거부, 로그인 한도 초과 시 차단 | 관리 대역과 SSH 결과 비교, WAF의 `login-rate-limit` 확인 |
+| 03 | SQLi·XSS | WAF 관리형 규칙 | 차단 대상 요청에 HTTP 403 반환 | Web ACL 연결 전후에 같은 요청의 응답과 WAF 로그 비교 |
+| 04 | 취약한 Terraform 설정 | Checkov | 보안 검사 실패 | GitHub Actions에서 실패한 검사 ID와 리소스 확인 |
+| 05 | 웹서버의 외부 접근 | 라우팅·S3 엔드포인트 | 일반 인터넷 접근 불가, 승인 객체 읽기 가능 | 기본 경로 유무와 [서명 URL](docs/step3_s3-approved-object.md)로 공지 파일을 읽은 결과 확인 |
+| 06 | 합성 계좌·주민번호 필드 조회 시도 | WAF SQLi 규칙 | 데이터 조회 전에 요청 차단 | [웹앱 비교 절차](scripts/web/README.md)로 연결 전 조회 화면과 연결 후 403 비교 |
+| 07 | 인터넷 기본 경로만 추가 | 웹서버 송신 보안 그룹 | 경로가 있어도 외부 연결 거부 | 경로 추가 여부와 VPC Flow Logs의 `REJECT` 확인 |
+| 08 | 웹서버 사설 IP로 ALB 우회 | 웹서버 수신 보안 그룹 | ALB 경유 HTTPS만 허용 | 같은 VPN에서 ALB DNS와 웹서버 사설 IP 접속 결과 비교 |
+
+## CI 및 코드 보안 검사
+
+[Terraform CI](.github/workflows/terraform-ci.yml)는 PR, `main` 브랜치 푸시 또는 수동 실행 시 두 작업을 수행합니다.
+
+- **인프라 코드** — `terraform fmt -check -recursive`, 백엔드를 연결하지 않는 `init`, `validate`, Checkov 보안 검사를 실행합니다.
+- **Slack 알림** — [Lambda 단위 테스트](terraform/modules/alerting/tests/)를 실행합니다.
+
+CI에는 `plan`과 `apply`가 포함되지 않습니다. 실제 AWS 리소스 변경과 트래픽 처리 결과는 배포 계획과 시연 로그에서 확인합니다.
+
+## 저장소 구조
+
+[`terraform/main.tf`](terraform/main.tf)에서 다음 8개 모듈을 연결합니다.
+
+| 영역 | 모듈과 역할 |
+| --- | --- |
+| 망분리 | [DMZ와 VPN](terraform/modules/demilitarized_zone/) · [TGW 라우팅](terraform/modules/transit_gateway/) · [검사망과 방화벽](terraform/modules/inspection_network/) · [내부망과 웹 서비스](terraform/modules/internal_network/) |
+| 보안 운영 | [로그 수집](terraform/modules/logging/) · [지표·알람·대시보드](terraform/modules/security_monitoring/) · [Slack 알림](terraform/modules/alerting/) · [관리형 탐지](terraform/modules/detection/) |
+
+[`docs/`](docs/)에는 배포 전 준비 절차가, [`scripts/vpn/`](scripts/vpn/)과 [`scripts/web/`](scripts/web/)에는 VPN 서버 설정과 웹앱 구축에 쓰는 스크립트 및 문서가 있습니다. [`.agents/skills/`](.agents/skills/)에는 방화벽 검증, Checkov 예외 관리, PR 작성 절차를 정리했습니다.
 
 ## 시연 환경 구축 및 검증
 
-팀 AWS 계정의 서울 리전(`ap-northeast-2`)에 시연 환경을 구축합니다. 배포 전에는 아래 7단계를 순서대로 진행합니다.
+2026년 12월 3일 「보안시스템 운영과 활용」 과목 팀 시연에 이 환경을 사용했습니다. 실습용 웹앱은 보안 수준을 `low`로 설정한 DVWA이며, 고객 정보는 모두 합성 데이터입니다.
+
+### 사전 요구사항
+
+Terraform과 AWS CLI를 준비하고 대상 계정과 리전(`ap-northeast-2`)을 확인합니다. 팀 환경에서는 지정 배포 담당자가 공유 상태를 관리합니다. 다른 계정에서 재현한다면 초기화 전에 [S3 백엔드](terraform/backend.tf)의 버킷과 [웹서버 SSH 공개키](terraform/keys/cnb-web-server.pub)를 해당 환경에 맞게 교체합니다.
+
+저장소 루트에서 `terraform -chdir=terraform init`으로 초기화합니다. VPN 개인 키와 접속 프로필, 웹훅 URL, 실제 `tfvars` 파일은 저장소 밖에 보관합니다.
+
+### 배포 전 준비
 
 | 단계 | 준비 절차 | 준비할 내용 |
 | --- | --- | --- |
@@ -75,93 +243,54 @@ flowchart LR
 | 6 | [관리형 탐지 서비스 설정](docs/step6_detection-setup.md) | 기존 서비스와 무료 체험 기간, 과금 조건을 확인하고 시연에 사용할 서비스와 알림을 선택합니다. |
 | 7 | [배포용 Terraform 변수 설정](docs/step7_demo-tfvars.md) | 2~4단계에서 확보한 값과 6단계에서 선택한 설정을 `tfvars`에 반영하고 배포 계획을 검토합니다. |
 
-**배포 시** 지정 배포 담당자(승민)가 7단계의 `terraform plan` 결과를 검토한 뒤 `terraform apply`를 실행합니다. 이때 선택한 탐지 서비스와 알림이 활성화됩니다.
+### Terraform 배포
 
-**배포 후**에는 다음 항목을 확인합니다.
+7단계에서 준비한 동일한 변수 파일을 배포부터 정리까지 사용합니다. 배포 담당자가 `plan`에서 생성·변경·삭제 대상을 검토한 뒤 `apply`를 실행합니다.
 
-1. [5단계 4절](docs/step5_vpn-certificates.md#4-eip-확인과-사람별-ovpn-생성-승민-pc-apply-직후)에서 VPN 서버의 공인 IP로 팀원별 `.ovpn` 파일을 생성합니다.
-2. [VPN 서버 설정](scripts/vpn/README.md)과 [웹앱 설치](scripts/web/README.md)를 진행하고 내부망 접속과 웹앱 동작을 확인합니다.
-3. [6단계 확인 절](docs/step6_detection-setup.md#확인)에 따라 탐지 결과와 Slack 알림 수신 여부를 확인합니다.
-
-## 공격 시나리오
-
-| 번호 | 시도 | 결과를 만드는 곳 |
-| --- | --- | --- |
-| 1 | 포트 스캔(nmap) | Network Firewall 탐지 규칙의 이름 있는 alert(SID 1000101) |
-| 2 | SSH·로그인 무작위 대입(hydra) | 공격 대역 SSH는 Network Firewall이 drop(Security Group·NACL도 관리 대역만 허용), 웹 로그인은 WAF 횟수 제한 |
-| 3 | SQLi·XSS(sqlmap, 브라우저) | WAF 관리형 규칙이 403으로 차단, Web ACL 연결 전후 화면 비교 |
-| 4 | 취약한 IaC 코드 push | GitHub Actions의 Checkov가 빌드 실패 |
-| 5 | 내부망 웹서버의 외부 직접 접근(망간 통제) | 인터넷 경로 없음, S3는 승인 객체만 읽기 |
-| 6 | 계좌·주민번호 자리 노출 시도(데이터 보호 통제) | WAF가 같은 SQLi 요청을 403으로 차단 |
-| 7 | 내부망에 인터넷 경로를 일부러 열기 | 경로를 열어도 Security Group이 나가는 연결을 거부(REJECT). Network Firewall SID 1000201은 그다음 선으로 둠 |
-| 8 | VPN에서 웹서버 사설 IP로 직접 접속(ALB 우회) | 웹서버 Security Group이 ALB에서 온 HTTPS만 받아 거부 |
-
-웹서버의 데이터는 모두 합성 데이터이고 웹앱은 공격 실습용으로 일부러 취약하게 만든 DVWA(보안 수준 low)입니다.
-
-## 저장소 구조
-
-```text
-.
-├── terraform/
-│   ├── main.tf                  모듈 연결
-│   ├── encryption.tf            공유 고객 관리형 KMS 키
-│   ├── backend.tf               S3 state backend
-│   ├── demo.tfvars.example      배포용 변수 예시
-│   ├── keys/                    웹서버 SSH 공개키
-│   └── modules/
-│       ├── demilitarized_zone/  DMZ VPC, VPN 서버, 인터넷 게이트웨이, 설치 모드용 NAT 게이트웨이
-│       ├── internal_network/    내부망 VPC, 내부 ALB, WAF, 웹서버, S3 엔드포인트
-│       ├── inspection_network/  검사망 VPC, Network Firewall과 규칙
-│       ├── transit_gateway/     VPC 3개 연결, 검사 전·후 라우팅
-│       ├── logging/             CloudTrail, VPC Flow Logs, 방화벽·WAF 로그
-│       ├── security_monitoring/ 지표 필터, 알람, 대시보드
-│       ├── alerting/            Slack 알림 Lambda
-│       └── detection/           GuardDuty, Security Hub CSPM, Access Analyzer
-├── scripts/
-│   ├── vpn/                     OpenVPN 설치 틀과 절차
-│   └── web/                     웹앱 설치, 골든 AMI 빌드, 합성 데이터
-├── docs/                        Terraform 밖에서 준비하는 절차
-├── .agents/skills/              팀 작업 스킬(PR 작성, 방화벽 검증, Checkov 예외)
-└── .github/workflows/           Terraform CI
+```bash
+terraform -chdir=terraform plan -var-file="$HOME/cnb-demo.tfvars"
+terraform -chdir=terraform apply -var-file="$HOME/cnb-demo.tfvars"
 ```
 
-## 직접 배포하려면
+### 배포 후 확인
 
-아직 명령 한 번으로 끝나지는 않습니다. Terraform이 만들지 않는 준비물은 ACM 인증서, Slack 웹훅 SSM 파라미터, 승인 S3 객체, 웹서버 골든 AMI, VPN 인증서, tfvars입니다. 이 준비물을 먼저 손으로 갖춘 뒤 아래 순서대로 apply합니다.
+1. [5단계 4절](docs/step5_vpn-certificates.md#4-eip-확인과-사람별-ovpn-생성-승민-pc-apply-직후)에서 VPN 서버의 공인 IP로 개인별 `.ovpn` 파일을 만들고 [VPN 서버 설정](scripts/vpn/README.md)을 진행합니다.
+2. [웹앱 설치](scripts/web/README.md) 절차에 따라 CNB 화면과 합성 데이터를 적용합니다. `/health.html`의 HTTP 200 응답과 VPN에서 내부 ALB를 통한 로그인을 확인합니다.
+3. [6단계 확인 절](docs/step6_detection-setup.md#확인)에 따라 선택한 서비스의 탐지 결과와 Slack 수신을 점검합니다. GuardDuty 샘플은 실제 탐지 결과와 구분해 기록합니다.
 
-1. Terraform `~> 1.16.4`와 AWS CLI를 준비하고 서울 리전에서 작업할 AWS 계정에 로그인합니다.
-2. `terraform/backend.tf`는 팀 계정의 state 버킷을 가리킵니다. 다른 계정에서는 `bucket`을 자기 계정의 버킷으로 바꿉니다.
-3. [시연 환경 재현 준비물](docs/demo-prerequisites.md)을 위에서부터 따라 준비물과 tfvars를 만듭니다.
-4. 같은 tfvars 파일 하나로 plan과 apply를 실행합니다.
+### 시연 단계별 설정
 
-   ```bash
-   terraform -chdir=terraform init
-   terraform -chdir=terraform plan -var-file="$HOME/cnb-demo.tfvars"
-   terraform -chdir=terraform apply -var-file="$HOME/cnb-demo.tfvars"
-   ```
+[시연용 변수 예시](terraform/demo.tfvars.example)는 적용 전후를 비교하기 위해 **추가 탐지 규칙과 Web ACL 연결을 모두 끈 상태**로 시작합니다. 단계마다 같은 `tfvars`를 수정하고 변경 계획을 검토한 뒤 적용합니다.
 
-5. apply가 끝나면 [VPN 문서](scripts/vpn/README.md)로 사람별 접속 파일을 생성하고 [웹앱 문서](scripts/web/README.md)로 웹서버를 준비합니다.
-6. 끝나면 같은 tfvars로 `terraform destroy`를 실행합니다. 각 문서의 정리 절에 적힌 Terraform 밖 자원도 지웁니다.
-
-`terraform/keys/cnb-web-server.pub`는 팀이 쓴 웹서버 SSH 공개키이므로 웹서버에 SSH로 들어가려면 자기 키로 바꿔야 합니다.
-
-## 문서
-
-| 문서 | 내용 |
+| 시점 | 변경 사항 |
 | --- | --- |
-| [docs/demo-prerequisites.md](docs/demo-prerequisites.md) | Terraform 밖 준비물 전체 순서와 tfvars 값 |
-| [docs/alb-https-certificate.md](docs/alb-https-certificate.md) | 내부 ALB용 자체 서명 인증서를 ACM에 가져오기 |
-| [docs/detection-setup.md](docs/detection-setup.md) | GuardDuty·Security Hub CSPM·Access Analyzer 활성화와 확인 |
-| [scripts/vpn/README.md](scripts/vpn/README.md) | VPN 인증서 발급, 서버 설정, 접속·거부 확인 |
-| [scripts/web/README.md](scripts/web/README.md) | 골든 AMI 빌드, 웹앱 설치, 합성 데이터 시딩 |
-| [프로젝트 WBS 안내](https://claude.ai/artifact/Dn9XJoDdU8dCAWehhLvCzT) | 업무 분담과 일정 |
+| 최초 배포 | `enable_firewall_detection_rules = false`, `enable_web_acl_association = false`로 시작합니다. Network Firewall 기본 통행 규칙과 기본 차단은 유지됩니다. |
+| 방화벽 탐지(순서 10) | `enable_firewall_detection_rules = true`로 SID `1000101`, `1000201`을 연결합니다. |
+| 웹 공격 차단(순서 11) | `enable_web_acl_association`을 `true`로 바꾸거나 해당 줄을 삭제합니다. 오탐 점검에 `COUNT`를 썼다면 차단 검증 전에 `waf_rule_action_mode`를 `BLOCK`으로 되돌립니다. |
+| 인터넷 경로 검증(순서 19) | `install_mode = false`를 유지한 채 `scenario7_route`만 잠시 켭니다. 시나리오 7이 끝나면 다시 끄고 적용합니다. |
 
-## 검증
+### 리소스 정리
 
-PR마다 GitHub Actions의 Terraform CI가 `fmt -check`, `init -backend=false`, `validate`, Checkov 보안 검사, Slack 알림 Lambda 단위 테스트를 실행합니다. CI는 `plan`을 실행하지 않으므로 실제 AWS 반영 여부는 배포 담당자의 plan·apply 결과로 확인합니다.
+1. [탐지 서비스 정리](docs/step6_detection-setup.md#정리) 절차를 따르고 로그와 시연 증빙의 보존 범위를 결정합니다. 삭제할 로그 버킷은 보존할 자료를 백업한 뒤 객체 버전과 삭제 마커까지 비웁니다.
+2. [내부 ALB](terraform/modules/internal_network/alb.tf)의 `enable_deletion_protection`과 [Network Firewall](terraform/modules/inspection_network/firewall.tf)의 `delete_protection`은 켜져 있습니다. 삭제 대상의 보호 설정을 해제하는 변경을 먼저 검토하고 적용합니다.
+3. 같은 변수 파일로 `terraform -chdir=terraform plan -destroy -var-file="$HOME/cnb-demo.tfvars"`를 검토한 뒤 `terraform -chdir=terraform destroy -var-file="$HOME/cnb-demo.tfvars"`를 실행합니다.
+4. Terraform 밖에서 준비한 인증서, SSM 파라미터, S3 승인 객체, AMI·스냅샷, VPN 키와 프로필은 1~5단계 문서의 정리 절차에 따라 별도로 처리합니다.
 
-## 한계
+## 한계 및 개선 방향
 
-- DMZ와 검사망의 서브넷은 가용 영역 하나(`ap-northeast-2a`)에만 있습니다. 내부망만 `ap-northeast-2a`와 `ap-northeast-2c`에 나뉘어 있습니다.
-- 내부 ALB는 자체 서명 인증서를 써서 브라우저에 경고가 뜹니다.
-- 위 준비물 여섯 가지는 아직 수동입니다.
+| 현재 제약 | 개선 방향 |
+| --- | --- |
+| DMZ·검사망은 가용 영역 2a에만 있고, 내부 ALB는 2a·2c에 걸쳐 있지만 웹서버(EC2)는 2a에 한 대입니다. | 가용 영역별 검사 경로와 웹서버를 추가하고 장애 시 왕복 경로를 검증합니다. |
+| 내부 ALB의 자체 서명 인증서로 브라우저 경고가 발생합니다. | 팀이 관리하는 도메인과 클라이언트가 신뢰하는 인증서를 사용합니다. |
+| 인증서, 이미지, 승인 객체 등 Terraform 외부 준비물이 있습니다. | 배포 전에 준비물의 존재와 유효성을 확인하는 검사를 자동화합니다. |
+
+## 팀 구성 및 역할
+
+**CNB(클라우드 맥주 아닙니다)** 팀의 [VPN 대역 배정](docs/step5_vpn-certificates.md)과 시연 역할입니다.
+
+| 구분 | 팀원 | 시연 역할 |
+| --- | --- | --- |
+| 관리 대역 | 도승민(조장), 김해찬 | 내부망 관리 경로 확인. 팀 환경 배포와 SSH 접속 검증은 조장이 담당합니다. |
+| 공격 실습 대역 | 김도훈, 김민우, 김세진 | 공격 실습과 접근 거부 확인. 김민우는 SSH 거부 시험, 김세진은 신뢰하지 않는 인증서로 접속하는 시험을 준비합니다. |
+
+세부 업무 분담과 일정은 [프로젝트 WBS](https://claude.ai/artifact/Dn9XJoDdU8dCAWehhLvCzT)에서 확인할 수 있습니다.
