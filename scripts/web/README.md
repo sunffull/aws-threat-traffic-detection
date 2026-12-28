@@ -30,7 +30,16 @@ description: WBS 4.0에서 골든 AMI로 웹서버를 시작하고 DVWA에 CNB �
 | `build_web_ami.sh` | 골든 AMI 빌드용 EC2에서 user-data로 실행됩니다. 패키지와 DVWA 설치 및 정리를 마치면 인스턴스가 자동으로 종료됩니다. |
 | `build_golden_ami.sh` | 승민 PC에서 빌드용 EC2와 AMI를 생성하고 빌드 리소스를 정리합니다. tfvars 경로를 지정하면 AMI ID도 반영합니다. |
 
-DVWA는 커밋 `a1978a2fed195acd093010af6395f86a281537ca`에 고정합니다. `branding/`의 PHP 파일은 이 커밋의 원본을 바탕으로 만들었으므로 다른 커밋을 쓰면 화면이 깨질 수 있습니다.
+DVWA는 [커밋 `a1978a2fed195acd093010af6395f86a281537ca`](https://github.com/digininja/DVWA/tree/a1978a2fed195acd093010af6395f86a281537ca)에 고정합니다. `branding/`의 PHP 파일은 이 커밋의 원본을 바탕으로 만들었으므로 다른 커밋을 쓰면 화면이 깨질 수 있습니다.
+
+## 라이선스와 변경 내역
+
+2026년 11월 17일 CNB 팀은 DVWA의 DB 설정과 기본 보안 수준을 실습 환경에 맞추고, 로그인·홈 화면과 공통 메뉴, 스타일, 로고를 변경했습니다.
+
+- `dvwa-config.php`와 `branding/`에는 DVWA의 기존 라이선스인 [GNU GPL v3 이상](COPYING.txt)이 적용됩니다.
+- CNB 팀이 독립적으로 작성한 AMI 빌드 스크립트, 합성 데이터 생성기와 테스트, 시드 SQL, 상태 검사 페이지에는 [MIT 라이선스](../../LICENSE)가 적용됩니다.
+
+원본 파일과 수정본의 대응 관계는 [외부 소프트웨어 고지](../../THIRD_PARTY_NOTICES.md)에 정리했습니다.
 
 ## 절차
 

@@ -1,3 +1,10 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * DVWA (dvwa/css/login.css) - https://github.com/digininja/DVWA
+ * Modified by the CNB Project Team on 2026-11-17.
+ * Customize the CNB login page styles.
+ */
+
 :root {
 	--paper: #f4f1ec;
 	--surface: #ffffff;

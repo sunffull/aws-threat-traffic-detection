@@ -1,4 +1,10 @@
 <?php
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * DVWA (login.php) - https://github.com/digininja/DVWA
+ * Modified by the CNB Project Team on 2026-11-17.
+ * Adapt the login page for the CNB banking lab.
+ */
 
 define( 'DVWA_WEB_PAGE_TO_ROOT', '' );
 require_once DVWA_WEB_PAGE_TO_ROOT . 'dvwa/includes/dvwaPage.inc.php';
