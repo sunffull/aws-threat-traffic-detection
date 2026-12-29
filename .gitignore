@@ -59,3 +59,16 @@ __pycache__/
 *.ovpn
 *.key
 pki/
+
+# Environment variables and AWS credentials
+.env
+.env.*
+!.env.example
+.aws/
+
+# SSH private keys and certificate bundles
+*.pem
+*.ppk
+*.p12
+*.pfx
+cnb-web-server

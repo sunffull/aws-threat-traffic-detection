@@ -242,6 +242,8 @@ aws-threat-traffic-detection/
 ├── .github/workflows/
 │   └── terraform-ci.yml            # Terraform 보안 검사 및 Lambda 테스트
 ├── docs/                           # 배포 및 시연 준비 문서
+├── LICENSE                         # CNB 팀이 작성한 코드와 문서의 MIT 라이선스
+├── THIRD_PARTY_NOTICES.md          # DVWA 출처와 라이선스 적용 범위
 ├── scripts/
 │   ├── vpn/                        # OpenVPN 설치 및 접속 확인
 │   └── web/                        # 웹서버(EC2) 및 DVWA 구축
@@ -335,3 +337,9 @@ terraform -chdir=terraform apply -var-file="$HOME/cnb-demo.tfvars"
 | 공격 실습 대역 | 김도훈, 김민우, 김세진 | 공격 실습과 접근 거부 확인. 김민우는 SSH 거부 시험, 김세진은 신뢰하지 않는 인증서로 접속하는 시험을 준비합니다. |
 
 세부 업무 분담과 일정은 [프로젝트 WBS](https://claude.ai/artifact/Dn9XJoDdU8dCAWehhLvCzT)에서 확인할 수 있습니다.
+
+## 저작권 및 라이선스
+
+CNB 팀이 독립적으로 작성한 코드, 자동화 설정과 문서에는 [MIT 라이선스](LICENSE)를 적용합니다.
+
+[DVWA](https://github.com/digininja/DVWA)를 기반으로 만든 웹앱 수정본(`scripts/web/branding/`, `scripts/web/dvwa-config.php`)에는 [GNU GPL 버전 3 이상](scripts/web/COPYING.txt)을 적용합니다. 원본 버전과 파일별 변경 내역은 [외부 소프트웨어 고지](THIRD_PARTY_NOTICES.md)에서 확인할 수 있습니다.

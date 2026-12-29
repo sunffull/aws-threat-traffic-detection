@@ -1,3 +1,10 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * DVWA (dvwa/css/main.css) - https://github.com/digininja/DVWA
+ * Modified by the CNB Project Team on 2026-11-17.
+ * Customize the shared layout and dashboard styles.
+ */
+
 :root {
 	--font-sans: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 	--font-mono: Consolas, "Cascadia Mono", ui-monospace, "D2Coding", monospace;

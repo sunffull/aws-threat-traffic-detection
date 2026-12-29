@@ -1,4 +1,10 @@
 <?php
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * DVWA (config/config.inc.php.dist) - https://github.com/digininja/DVWA
+ * Modified by the CNB Project Team on 2026-11-17.
+ * Configure the database password placeholder and the default security level.
+ */
 
 # If you are having problems connecting to the MySQL database and all of the variables below are correct
 # try changing the 'db_server' variable from localhost to 127.0.0.1. Fixes a problem due to sockets.

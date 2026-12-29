@@ -1,4 +1,10 @@
 <?php
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * DVWA (dvwa/includes/dvwaPage.inc.php) - https://github.com/digininja/DVWA
+ * Modified by the CNB Project Team on 2026-11-17.
+ * Adapt the shared layout, navigation and notices for the CNB banking lab.
+ */
 
 if( !defined( 'DVWA_WEB_PAGE_TO_ROOT' ) ) {
 	die( 'DVWA System error- WEB_PAGE_TO_ROOT undefined' );
